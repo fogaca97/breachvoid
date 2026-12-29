@@ -1,0 +1,143 @@
+{
+  "fontes": {
+    "ENV-01": {
+      "source": "https://quaternius.itch.io/modular-sci-fi-megakit",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "archive": "Modular SciFi MegaKit[Standard].zip",
+      "sha256": "6fae60cf5189e44dff0bd91097f094a765acc6d57d64a85a0cc0dd56e03035e3"
+    },
+    "ENV-03": {
+      "source": "https://quaternius.itch.io/sci-fi-essentials-kit",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "archive": "Sci-Fi Essentials Kit[Standard].zip",
+      "sha256": "a08346d538aa39fbea9fa492e03620d1860fc6214eedd62a4f5db373ac6fca01"
+    },
+    "ENV-04": {
+      "source": "https://polyhaven.com/a/concrete_floor_02",
+      "author": "Rob Tuytel",
+      "license": "CC0-1.0",
+      "textures": {
+        "diff": {
+          "file": "Concrete_diff.jpg",
+          "sha256": "6db84a6d87dc50508b9d134d6fbd2b7e876b8081a5f43a118a249ca18de73af5"
+        },
+        "nor_gl": {
+          "file": "Concrete_nor_gl.jpg",
+          "sha256": "fcda391b57a816d646ae15544688be53790478da5cd48dbe514b3c6901415e61"
+        },
+        "rough": {
+          "file": "Concrete_rough.jpg",
+          "sha256": "c7f026a611b7859903c61ec7fd4574944157223e9e7796413dd6e2a66eaeac7a"
+        }
+      }
+    },
+    "ENV-02": {
+      "source": "https://www.fab.com/listings/13267114-583c-4f3b-bfdf-1647e97f540d",
+      "status": "aquisição pendente"
+    }
+  },
+  "assets": [
+    {
+      "id": "WallAstra_Straight",
+      "path": "/Game/Breach/Environment/Architecture/Walls/WallAstra_Straight.WallAstra_Straight",
+      "source": "ENV-01"
+    },
+    {
+      "id": "WallBand_Straight",
+      "path": "/Game/Breach/Environment/Architecture/Walls/WallBand_Straight.WallBand_Straight",
+      "source": "ENV-01"
+    },
+    {
+      "id": "WallWindow_Straight",
+      "path": "/Game/Breach/Environment/Architecture/Walls/WallWindow_Straight.WallWindow_Straight",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Door_DarkMetal",
+      "path": "/Game/Breach/Environment/Architecture/Doors/Door_DarkMetal.Door_DarkMetal",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Column_MetalSupport",
+      "path": "/Game/Breach/Environment/Architecture/Columns/Column_MetalSupport.Column_MetalSupport",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Column_Pipes",
+      "path": "/Game/Breach/Environment/Architecture/Columns/Column_Pipes.Column_Pipes",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_Light_Wide",
+      "path": "/Game/Breach/Environment/Lighting/Prop_Light_Wide.Prop_Light_Wide",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_Computer",
+      "path": "/Game/Breach/Environment/Props/Electronic/Prop_Computer.Prop_Computer",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_AccessPoint",
+      "path": "/Game/Breach/Environment/Props/Electronic/Prop_AccessPoint.Prop_AccessPoint",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_Barrel_Large",
+      "path": "/Game/Breach/Environment/Props/Industrial/Prop_Barrel_Large.Prop_Barrel_Large",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_Vent_Big",
+      "path": "/Game/Breach/Environment/Props/Industrial/Prop_Vent_Big.Prop_Vent_Big",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_PipeHolder",
+      "path": "/Game/Breach/Environment/Props/Industrial/Prop_PipeHolder.Prop_PipeHolder",
+      "source": "ENV-01"
+    },
+    {
+      "id": "Prop_Locker",
+      "path": "/Game/Breach/Environment/Props/Storage/Prop_Locker.Prop_Locker",
+      "source": "ENV-03"
+    },
+    {
+      "id": "Prop_Shelves_WideTall",
+      "path": "/Game/Breach/Environment/Props/Storage/Prop_Shelves_WideTall.Prop_Shelves_WideTall",
+      "source": "ENV-03"
+    },
+    {
+      "id": "Prop_Desk_Medium",
+      "path": "/Game/Breach/Environment/Props/Furniture/Prop_Desk_Medium.Prop_Desk_Medium",
+      "source": "ENV-03"
+    },
+    {
+      "id": "Prop_Chair",
+      "path": "/Game/Breach/Environment/Props/Furniture/Prop_Chair.Prop_Chair",
+      "source": "ENV-03"
+    },
+    {
+      "id": "Prop_HealthPack_Tube",
+      "path": "/Game/Breach/Environment/Props/Medical/Prop_HealthPack_Tube.Prop_HealthPack_Tube",
+      "source": "ENV-03"
+    },
+    {
+      "id": "Prop_Chest",
+      "path": "/Game/Breach/Environment/Interactive/Searchable/Prop_Chest.Prop_Chest",
+      "source": "ENV-03"
+    },
+    {
+      "id": "Prop_Crate_Large",
+      "path": "/Game/Breach/Environment/Interactive/Searchable/Prop_Crate_Large.Prop_Crate_Large",
+      "source": "ENV-03"
+    },
+    {
+      "id": "M_ConcreteFloor",
+      "path": "/Game/Breach/Environment/Materials/Master/M_ConcreteFloor.M_ConcreteFloor",
+      "source": "ENV-04"
+    }
+  ]
+}

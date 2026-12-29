@@ -1,0 +1,9 @@
+.agents/
+.codex/
+Art/
+Binaries/
+Content/
+DerivedDataCache/
+Intermediate/
+Saved/
+graphify-out/

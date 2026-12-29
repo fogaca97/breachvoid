@@ -1,0 +1,129 @@
+#include "BreachMenuMode.h"
+#include "../BreachVisuals.h"
+#include "Engine/StaticMesh.h"
+#include "../BreachPrototype.h"
+
+#include "AudioDevice.h"
+#include "BreachMenuScene.h"
+#include "BreachMenuWidget.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/PackageName.h"
+
+void UBreachUserSettings::SetMasterVolume(float Value)
+{
+    MasterVolume = FMath::Clamp(Value, 0.0f, 1.0f);
+}
+
+void UBreachUserSettings::ApplyNonResolutionSettings()
+{
+    Super::ApplyNonResolutionSettings();
+
+    if (GEngine)
+    {
+        for (const FWorldContext& Context : GEngine->GetWorldContexts())
+        {
+            if (UWorld* World = Context.World(); World && World->IsGameWorld())
+            {
+                ApplyMasterVolume(World, MasterVolume);
+            }
+        }
+    }
+}
+
+void UBreachUserSettings::ApplyMasterVolume(UWorld* World, float Value) const
+{
+    if (World)
+    {
+        if (FAudioDeviceHandle Audio = World->GetAudioDevice(); Audio.IsValid())
+        {
+            Audio->SetTransientPrimaryVolume(FMath::Clamp(Value, 0.0f, 1.0f));
+        }
+    }
+}
+
+ABreachMenuMode::ABreachMenuMode()
+{
+    DefaultPawnClass = nullptr;
+    HUDClass = nullptr;
+    PlayerControllerClass = ABreachMenuController::StaticClass();
+}
+
+void ABreachMenuController::BeginPlay()
+{
+    Super::BeginPlay();
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    for (TActorIterator<ABreachMenuScene> Scene(GetWorld()); Scene; ++Scene)
+    {
+        SetViewTarget(*Scene);
+        break;
+    }
+
+    if (const UBreachUserSettings* Settings = Cast<UBreachUserSettings>(UGameUserSettings::GetGameUserSettings()))
+    {
+        Settings->ApplyMasterVolume(GetWorld(), Settings->GetMasterVolume());
+    }
+
+    Menu = CreateWidget<UBreachMenuWidget>(this, UBreachMenuWidget::StaticClass());
+    if (Menu)
+    {
+        Menu->AddToViewport();
+        FocusMenu();
+    }
+}
+
+void ABreachMenuController::FocusMenu()
+{
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(Menu->TakeWidget());
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    SetInputMode(Mode);
+    bShowMouseCursor = true;
+}
+
+bool ABreachMenuController::ValidateMatch() const
+{
+    const auto& Map = BreachMatch::Maps[MatchSetup.Map];
+    const auto& SelectedCharacter = BreachMatch::Characters[MatchSetup.Character];
+    const auto& Weapon = BreachMatch::Weapons[MatchSetup.Weapon];
+    const bool bValid = FPackageName::DoesPackageExist(Map.Level) &&
+        LoadClass<ABreachPlayer>(nullptr, SelectedCharacter.ClassPath) && !Weapon.bPreviewOnly &&
+        LoadObject<UStaticMesh>(nullptr, *BreachVisuals::WeaponPath(MatchSetup.Weapon));
+    if (!bValid)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Cannot start %s?%s"), Map.Level, *MatchSetup.Options());
+    }
+    return bValid;
+}
+
+void ABreachMenuController::StartCombat(const FBreachMapDescriptor& Manifest)
+{
+    UBreachMapTravel* Travel = GetGameInstance()->GetSubsystem<UBreachMapTravel>();
+    BreachMapV2::FRequest Request;
+    if (bCombatRequested || !HasAuthority() || !Travel || Manifest.Profile != MatchSetup.Map ||
+        !BreachMap::MatchesHash(Manifest) || !BreachMapV2::ReadSeed(Manifest.MasterSeed, Request.Seed)) { return; }
+    Request.Profile = Manifest.Profile;
+    Request.Size = Manifest.RequestedSize;
+    Request.Overrides = Manifest.Overrides;
+    Travel->Approve(Manifest);
+    bCombatRequested = true;
+    MatchSetup.Level = BreachMatch::Maps[MatchSetup.Map].Level;
+    UE_LOG(LogTemp, Log, TEXT("Starting %s?%s"), *MatchSetup.Level, *MatchSetup.Options());
+    SetInputMode(FInputModeGameOnly());
+    bShowMouseCursor = false;
+    const FString Options = MatchSetup.Options() + TEXT("?") + BreachMapV2::Options(Request) + TEXT("?MapHash=") + Manifest.LayoutHash;
+    UGameplayStatics::OpenLevel(this, FName(*MatchSetup.Level), true, Options);
+}
+
+void ABreachMenuController::ExitGame()
+{
+    UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}

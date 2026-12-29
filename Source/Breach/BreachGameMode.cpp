@@ -1,0 +1,622 @@
+#include "BreachPrototype.h"
+#include "BreachPlayerController.h"
+
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavigationSystem.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogBreachGame, Log, All);
+
+ABreachGameMode::ABreachGameMode()
+{
+    DefaultPawnClass = ABreachPlayer::StaticClass();
+    PlayerControllerClass = ABreachPlayerController::StaticClass();
+    GameStateClass = ABreachGameState::StaticClass();
+    PlayerStateClass = ABreachRunPlayerState::StaticClass();
+    HUDClass = ABreachHUD::StaticClass();
+    PrimaryActorTick.bCanEverTick = true;
+}
+
+UBreachMapConfig* ABreachGameMode::GetMapCatalogConfig() const
+{
+    if (RuntimeConfig) { return RuntimeConfig.Get(); }
+    if (MapConfig) { return MapConfig.Get(); }
+    if (UBreachMapConfig* Config = ConfigAsset.LoadSynchronous()) { return Config; }
+    return GetMutableDefault<UBreachMapConfig>();
+}
+
+void ABreachGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+    Super::InitGame(MapName, Options, ErrorMessage);
+    const auto ReadSetting = [&Options](const TCHAR* Key, int32 Default, int32 Minimum, int32 Maximum)
+    {
+        int32 Value = Default;
+        const FString Text = UGameplayStatics::ParseOption(Options, Key);
+        return LexTryParseString(Value, *Text) ? FMath::Clamp(Value, Minimum, Maximum) : Default;
+    };
+    auto& Difficulty = MatchSetup.Difficulty;
+    Difficulty.bGodMode = GetNetMode() == NM_Standalone && ReadSetting(TEXT("BreachGod"), 0, 0, 1) == 1;
+    Difficulty.Speed = ReadSetting(TEXT("BreachSpeed"), Difficulty.Standard, 1, Difficulty.Maximum);
+    Difficulty.Population = ReadSetting(TEXT("BreachPopulation"), Difficulty.Standard, 0, Difficulty.Maximum);
+    Spawns.Difficulty = Difficulty;
+    const auto ReadChoice = [&Options](const auto& Catalog, const TCHAR* Key)
+    {
+        const FString Id = UGameplayStatics::ParseOption(Options, Key);
+        if (Id.IsEmpty()) { return 0; }
+        const int32 Index = BreachMatch::Find(Catalog, Id);
+        if (Index != INDEX_NONE) { return Index; }
+        UE_LOG(LogBreachGame, Warning, TEXT("Invalid %s=%s; using default"), Key, *Id);
+        return 0;
+    };
+    MatchSetup.Map = ReadChoice(BreachMatch::Maps, TEXT("BreachMap"));
+    MatchSetup.Character = ReadChoice(BreachMatch::Characters, TEXT("BreachCharacter"));
+    MatchSetup.Weapon = ReadChoice(BreachMatch::Weapons, TEXT("BreachWeapon"));
+    if (!BreachMatch::CanStartWithWeapon(BreachMatch::Weapons[MatchSetup.Weapon]))
+    {
+        UE_LOG(LogBreachGame, Warning, TEXT("Weapon %s is unavailable as starting equipment; using default"), BreachMatch::Weapons[MatchSetup.Weapon].Id);
+        MatchSetup.Weapon = 0;
+    }
+    MatchSetup.Level = BreachMatch::Maps[MatchSetup.Map].Level;
+    if (UClass* CharacterClass = LoadClass<ABreachPlayer>(nullptr, BreachMatch::Characters[MatchSetup.Character].ClassPath))
+    {
+        DefaultPawnClass = CharacterClass;
+    }
+    else
+    {
+        UE_LOG(LogBreachGame, Error, TEXT("Character %s failed to load"), BreachMatch::Characters[MatchSetup.Character].Id);
+        MatchSetup.Character = 0;
+    }
+    UE_LOG(LogBreachGame, Log, TEXT("Loaded %s with %s?%s"), *MapName, *MatchSetup.Level, *MatchSetup.Options());
+    RuntimeConfig = GetMapCatalogConfig();
+
+    WorldSeed = BreachMap::NewSeed();
+    SessionSeed = BreachMap::NewSeed();
+    const FString WorldOption = UGameplayStatics::ParseOption(Options, TEXT("WorldSeed"));
+    const FString SessionOption = UGameplayStatics::ParseOption(Options, TEXT("SessionSeed"));
+    if (!WorldOption.IsEmpty() && !LexTryParseString(WorldSeed, *WorldOption))
+    {
+        ErrorMessage = TEXT("WorldSeed invalida. Informe um inteiro de 32 bits.");
+    }
+    if (!SessionOption.IsEmpty() && !LexTryParseString(SessionSeed, *SessionOption))
+    {
+        ErrorMessage = TEXT("SessionSeed invalida. Informe um inteiro de 32 bits.");
+    }
+    bDebugMap = UGameplayStatics::HasOption(Options, TEXT("BreachDebug"));
+    bLegacyMap = UGameplayStatics::HasOption(Options, TEXT("LegacyMap"));
+    ApprovedMapHash = UGameplayStatics::ParseOption(Options, TEXT("MapHash"));
+    if (!bLegacyMap && BreachMapV2::ReadOptions(MatchSetup.Map, Options, MapRequest, MapRequestError) &&
+        !WorldOption.IsEmpty() && !UGameplayStatics::HasOption(Options, TEXT("MapSeed")))
+    {
+        MapRequest.Seed = static_cast<uint32>(WorldSeed);
+    }
+}
+
+void ABreachGameMode::InitGameState()
+{
+    Super::InitGameState();
+    ABreachGameState* State = GetGameState<ABreachGameState>();
+    if (!State || !RuntimeConfig) { return; }
+
+    const double Started = FPlatformTime::Seconds();
+    FString Error;
+    bool bGenerated = false;
+    if (bLegacyMap)
+    {
+        bGenerated = BreachMap::Generate(*RuntimeConfig, WorldSeed, State->Layout, Error);
+    }
+    else if (!MapRequestError.IsEmpty())
+    {
+        Error = MapRequestError;
+    }
+    else if (!ApprovedMapHash.IsEmpty())
+    {
+        UBreachMapTravel* Travel = GetGameInstance()->GetSubsystem<UBreachMapTravel>();
+        bGenerated = Travel && Travel->Consume(ApprovedMapHash, MatchSetup.Map, State->Layout);
+        if (!bGenerated) { Error = TEXT("Manifesto do briefing ausente ou divergente."); }
+    }
+    else
+    {
+        bGenerated = BreachMapV2::Generate(MapRequest, State->Layout, Error);
+    }
+    if (!bGenerated)
+    {
+        State->Failure = FString::Printf(TEXT("Seed %d: %s"), WorldSeed, *Error);
+        UE_LOG(LogBreachGame, Error, TEXT("Generation failed. WorldSeed=%d SessionSeed=%d Catalog=%d: %s"),
+            WorldSeed, SessionSeed, RuntimeConfig->CatalogVersion, *Error);
+        return;
+    }
+    WorldSeed = State->Layout.WorldSeed;
+    const double Generated = FPlatformTime::Seconds();
+
+    State->Zones.SetNum(State->Layout.Zones.Num());
+    State->Zones[0].bAccessible = true;
+    State->Zones[0].Discovery = EBreachDiscovery::Discovered;
+    State->Zones[0].Encounter = EBreachEncounterState::Resolved;
+    if (MatchSetup.Difficulty.Population == 0)
+    {
+        State->Coins = 0;
+        State->DoorPrice = 0;
+    }
+    State->Doors.Init(EBreachDoorState::Closed, State->Layout.Connections.Num());
+    RefreshLocks();
+
+    FRandomStream Mission(BreachMap::DeriveSeed(SessionSeed, "Mission", 0));
+    for (const EBreachZone Type : {EBreachZone::Power, EBreachZone::Containment, EBreachZone::Extraction})
+    {
+        TArray<int32> Slots;
+        for (int32 Index = 0; Index < State->Layout.Markers.Num(); ++Index)
+        {
+            const FBreachMapMarker& Marker = State->Layout.Markers[Index];
+            if (Marker.Role == EBreachMarker::Objective && State->Layout.Zones[Marker.Zone].Type == Type)
+            {
+                Slots.Add(Index);
+            }
+        }
+        if (Slots.IsEmpty())
+        {
+            State->Failure = TEXT("Manifesto sem marcador compatível com o objetivo existente.");
+            return;
+        }
+        State->ObjectiveMarkers.Add(Slots[Mission.RandRange(0, Slots.Num() - 1)]);
+    }
+
+    State->OnLayout();
+    State->ForceNetUpdate();
+    UE_LOG(LogBreachGame, Log,
+        TEXT("Installation %s MapSeed=%s SessionSeed=%d Attempt=%d Zones=%d Chunks=%d generation=%.2fms build=%.2fms"),
+        *State->Layout.LayoutHash, State->Layout.IsPolygonal() ? *State->Layout.MasterSeed : *FString::FromInt(WorldSeed),
+        SessionSeed, State->Layout.AttemptIndex, State->Zones.Num(),
+        State->Layout.Chunks.Num(), (Generated - Started) * 1000, (FPlatformTime::Seconds() - Generated) * 1000);
+}
+
+void ABreachGameMode::BeginPlay()
+{
+    Super::BeginPlay();
+    ABreachGameState* State = GetGameState<ABreachGameState>();
+    if (!State || !State->Failure.IsEmpty()) { return; }
+    BuildStartedAt = GetWorld()->GetTimeSeconds();
+    PlaceAmmoCrates(State->Layout);
+
+    const FBox Bounds = State->MapBounds();
+    UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    ANavMeshBoundsVolume* Volume = GetWorld()->SpawnActor<ANavMeshBoundsVolume>(
+        Bounds.GetCenter(), FRotator::ZeroRotator);
+    if (!Navigation || !Volume)
+    {
+        State->Failure = TEXT("Nao foi possivel preparar a navegacao da instalacao.");
+        return;
+    }
+    UBoxComponent* Extent = NewObject<UBoxComponent>(Volume);
+    Volume->AddInstanceComponent(Extent);
+    Extent->SetupAttachment(Volume->GetRootComponent());
+    Extent->SetBoxExtent(Bounds.GetExtent());
+    Extent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Extent->SetCanEverAffectNavigation(false);
+    Extent->RegisterComponent();
+    Navigation->OnNavigationBoundsUpdated(Volume);
+
+    if (bDebugMap)
+    {
+        State->ExportLayout();
+        State->DrawLayoutDebug(60);
+    }
+}
+
+void ABreachGameMode::PlaceAmmoCrates(const FBreachMapDescriptor& Map)
+{
+    if (Map.Chunks.IsEmpty()) { return; }
+    UWorld& World = *GetWorld();
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachAmmoCrate));
+    const auto PlaceNear = [&](int32 ChunkId)
+    {
+        const FVector Center = Map.ChunkCenter(ChunkId);
+        for (const double Radius : {175.0, 115.0, 70.0, 0.0})
+        {
+            const int32 Angles = Radius > 0 ? 8 : 1;
+            for (int32 Index = 0; Index < Angles; ++Index)
+            {
+                const FVector Probe = Center + FRotator(0, Index * 45, 0).Vector() * Radius;
+                const FVector Step(0, 0, 65);
+                if (Radius > 0 && World.LineTraceTestByChannel(Center + Step, Probe + Step, ECC_Pawn, Query))
+                {
+                    continue;
+                }
+                FHitResult Floor;
+                if (!World.LineTraceSingleByChannel(Floor, Probe + Step, Probe - Step, ECC_Visibility, Query) ||
+                    Floor.GetActor() != GetGameState<ABreachGameState>() || Floor.ImpactNormal.Z < .7f) { continue; }
+                const FVector Location = Floor.ImpactPoint + FVector(0, 0, 30);
+                if (World.OverlapBlockingTestByChannel(Location, FQuat::Identity, ECC_Visibility,
+                    FCollisionShape::MakeBox(FVector(36, 26, 27)), Query)) { continue; }
+                if (ABreachPickup::Place(World, FBreachItem::Make(EBreachItemKind::AmmoCrate), Location)) { return true; }
+            }
+        }
+        return false;
+    };
+
+    int32 SpawnChunk = 0;
+    if (!Map.Zones.IsEmpty() && !Map.Zones[0].Chunks.IsEmpty()) { SpawnChunk = Map.Zones[0].Chunks[0]; }
+    if (!PlaceNear(SpawnChunk))
+    {
+        // The crate only blocks interaction traces, so the verified room center is a safe fallback.
+        ABreachPickup::Place(World, FBreachItem::Make(EBreachItemKind::AmmoCrate),
+            Map.ChunkCenter(SpawnChunk) + FVector(0, 0, 30));
+    }
+
+    constexpr int32 Chance[] = {8, 10, 12, 14, 16};
+    constexpr int32 Cap[] = {1, 2, 3, 4, 6};
+    const int32 Size = FMath::Clamp(Map.SizeCategory, 0, 4);
+    FRandomStream Random(BreachMap::DeriveSeed(WorldSeed, "AmmoCrates", 0));
+    TArray<int32> Candidates;
+    TSet<int32> SeenZones;
+    SeenZones.Add(0);
+    for (const FBreachChunk& Chunk : Map.Chunks)
+    {
+        if (SeenZones.Contains(Chunk.Zone) || (Map.IsPolygonal() && Chunk.Coverage != 0)) { continue; }
+        SeenZones.Add(Chunk.Zone);
+        if (Random.RandRange(1, 100) <= Chance[Size]) { Candidates.Add(Chunk.Id); }
+    }
+    int32 Placed = 0;
+    while (!Candidates.IsEmpty() && Placed < Cap[Size])
+    {
+        const int32 Index = Random.RandRange(0, Candidates.Num()-1);
+        if (PlaceNear(Candidates[Index])) { ++Placed; }
+        Candidates.RemoveAtSwap(Index);
+    }
+}
+
+void ABreachGameMode::HandleStartingNewPlayer_Implementation(APlayerController* Player)
+{
+    if (Player && !MustSpectate(Player))
+    {
+        WaitingPlayers.AddUnique(TWeakObjectPtr<APlayerController>(Player));
+    }
+}
+
+void ABreachGameMode::StartWaitingPlayers()
+{
+    const ABreachGameState* State = GetGameState<ABreachGameState>();
+    const ABreachPlayer* DefaultPlayer = DefaultPawnClass->GetDefaultObject<ABreachPlayer>();
+    if (!State || !DefaultPlayer || WaitingPlayers.IsEmpty()) { return; }
+
+    const UCapsuleComponent* Capsule = DefaultPlayer->GetCapsuleComponent();
+    const FCollisionShape Shape = FCollisionShape::MakeCapsule(
+        Capsule->GetUnscaledCapsuleRadius(), Capsule->GetUnscaledCapsuleHalfHeight());
+    TArray<FVector> Candidates;
+    for (const FBreachMapMarker& Marker : State->Layout.Markers)
+    {
+        if (Marker.Role != EBreachMarker::PlayerStart || Marker.Zone != 0) { continue; }
+        Candidates.Add(Marker.Position);
+        if (State->Layout.IsPolygonal()) { continue; }
+        for (const FVector& Offset : {FVector(128,128,0), FVector(-128,128,0),
+            FVector(128,-128,0), FVector(-128,-128,0), FVector(240,0,0), FVector(-240,0,0)})
+        {
+            Candidates.Add(Marker.Position + Offset);
+        }
+    }
+    FRandomStream Random(BreachMap::DeriveSeed(WorldSeed, "PlayerInsertion", 0));
+    for (int32 I = Candidates.Num()-1; I > 0; --I) { Candidates.Swap(I, Random.RandRange(0, I)); }
+    for (int32 Index = 0; Index < WaitingPlayers.Num();)
+    {
+        APlayerController* Player = WaitingPlayers[Index].Get();
+        if (Player && !Player->GetPawn())
+        {
+            for (const FVector& Candidate : Candidates)
+            {
+                FHitResult Floor;
+                if (!GetWorld()->LineTraceSingleByChannel(Floor, Candidate + FVector(0,0,45),
+                    Candidate - FVector(0,0,55), ECC_Visibility) || Floor.GetActor() != State ||
+                    Floor.ImpactNormal.Z < .7) { continue; }
+                const FVector Point = Floor.ImpactPoint + FVector(0, 0, Capsule->GetUnscaledCapsuleHalfHeight() + 4);
+                if (GetWorld()->OverlapBlockingTestByProfile(Point, FQuat::Identity,
+                    Capsule->GetCollisionProfileName(), Shape)) { continue; }
+                RestartPlayerAtTransform(Player, FTransform(Point));
+                if (Player->GetPawn())
+                {
+                    UE_LOG(LogBreachGame, Log, TEXT("Player insertion %s"), *Point.ToString());
+                    break;
+                }
+            }
+        }
+
+        if (!Player || Player->GetPawn()) { WaitingPlayers.RemoveAt(Index); }
+        else { ++Index; }
+    }
+}
+
+TArray<ABreachPlayer*> ABreachGameMode::ActivePlayers() const
+{
+    TArray<ABreachPlayer*> Result;
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        const APlayerController* Controller = It->Get();
+        ABreachPlayer* Player = Controller ? Cast<ABreachPlayer>(Controller->GetPawn()) : nullptr;
+        if (Player && Player->GetHealth() > 0) { Result.Add(Player); }
+    }
+    return Result;
+}
+
+void ABreachGameMode::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    ABreachGameState* State = GetGameState<ABreachGameState>();
+    if (!State || !State->Failure.IsEmpty() || bRestarting) { return; }
+
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now < NextUpdateAt) { return; }
+    NextUpdateAt = Now + FMath::Clamp(RuntimeConfig->SpawnInterval, 0.1f, 1.0f);
+    StartWaitingPlayers();
+    if (!State->bMapReady)
+    {
+        if (ActivePlayers().IsEmpty())
+        {
+            if (!WaitingPlayers.IsEmpty() && Now - BuildStartedAt > 25)
+            {
+                State->Failure = FString::Printf(TEXT("Seed %d: sem piso livre para insercao."), WorldSeed);
+                State->ForceNetUpdate();
+                UE_LOG(LogBreachGame, Error, TEXT("%s"), *State->Failure);
+            }
+            return;
+        }
+        State->bMapReady = true;
+        State->ForceNetUpdate();
+    }
+
+    for (int32 Index = 0; Index < OpeningDoors.Num();)
+    {
+        const FOpening Opening = OpeningDoors[Index];
+        if (Now < Opening.FinishAt)
+        {
+            ++Index;
+            continue;
+        }
+        State->Zones[Opening.Destination].bAccessible = true;
+        State->SetDoor(Opening.Door, EBreachDoorState::Open);
+        OpeningDoors.RemoveAt(Index);
+    }
+
+    const TArray<ABreachPlayer*> Players = ActivePlayers();
+    Encounters.Tick(*State, *RuntimeConfig, Spawns, Players, Now);
+    Hordes.Tick(SessionSeed, *State, *RuntimeConfig, Spawns, Players, Now);
+    State->ActiveEnemies = Spawns.CountAlive();
+}
+
+bool ABreachGameMode::DoorUnlocked(EBreachAccess Rule) const
+{
+    const EBreachMission Mission = GetGameState<ABreachGameState>()->Mission;
+    switch (Rule)
+    {
+        case EBreachAccess::Power: return Mission >= EBreachMission::SecureContainment;
+        case EBreachAccess::Containment: return Mission >= EBreachMission::Extract;
+        default: return true;
+    }
+}
+
+void ABreachGameMode::RefreshLocks()
+{
+    ABreachGameState* State = GetGameState<ABreachGameState>();
+    for (int32 Id = 0; Id < State->Doors.Num(); ++Id)
+    {
+        if (State->Doors[Id] == EBreachDoorState::Open || State->Doors[Id] == EBreachDoorState::Opening) { continue; }
+        State->SetDoor(Id, DoorUnlocked(State->Layout.Connections[Id].Rule) ?
+            EBreachDoorState::Closed : EBreachDoorState::Locked);
+    }
+}
+
+void ABreachGameMode::AttemptDoor(ABreachPlayer& Player, int32 Id)
+{
+    ABreachGameState* State = GetGameState<ABreachGameState>();
+    const FBreachConnection& Edge = State->Layout.Connections[Id];
+    if (!DoorUnlocked(Edge.Rule))
+    {
+        Player.ClientFeedback(Edge.Rule == EBreachAccess::Power ?
+            TEXT("Porta bloqueada. Restaure a energia.") : TEXT("Porta bloqueada. Proteja a contencao."), false);
+        return;
+    }
+    if (State->Doors[Id] != EBreachDoorState::Closed) { return; }
+
+    const FBreachChunk& A = State->Layout.Chunks[Edge.A];
+    const FBreachChunk& B = State->Layout.Chunks[Edge.B];
+    if (A.Zone == B.Zone) { return; }
+    const FVector CenterA = State->Layout.ChunkCenter(Edge.A);
+    const FVector CenterB = State->Layout.ChunkCenter(Edge.B);
+    const FVector Position = Player.GetActorLocation();
+    const bool bFromA = State->Layout.IsPolygonal() ?
+        FVector2D::CrossProduct(Edge.Tangent, FVector2D(Position) - Edge.Opening) >= 0 :
+        FVector::DotProduct(Position - (CenterA + CenterB) * 0.5, CenterB - CenterA) <= 0;
+    const int32 Source = bFromA ? A.Zone : B.Zone;
+    const int32 Destination = bFromA ? B.Zone : A.Zone;
+    if (!State->Zones[Source].bAccessible) { return; }
+    const int32 Price = State->DoorPrice;
+    if (!State->PayForDoor())
+    {
+        Player.ClientFeedback(FString::Printf(TEXT("Faltam %d moedas."), Price - State->Coins), false);
+        return;
+    }
+
+    const double FinishAt = State->GetServerWorldTimeSeconds() + FMath::Clamp(RuntimeConfig->DoorOpenTime, 0.1f, 10.0f);
+    State->SetDoor(Id, EBreachDoorState::Opening, FinishAt);
+    Encounters.Reserve(Destination, SessionSeed, *State, *RuntimeConfig, Spawns);
+    OpeningDoors.Add({Id, Destination, FinishAt});
+    Player.ClientFeedback(Price > 0 ? FString::Printf(TEXT("Porta comprada · −%d moedas"), Price) :
+        FString(TEXT("Abrindo porta…")), false);
+}
+
+void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
+{
+    ABreachGameState* State = GetGameState<ABreachGameState>();
+    const FBreachMapMarker& Marker = State->Layout.Markers[Id];
+    if (!State->Zones[Marker.Zone].bAccessible) { return; }
+
+    if (Marker.Role == EBreachMarker::Objective)
+    {
+        const int32 Stage = static_cast<int32>(State->Mission);
+        if (!State->ObjectiveMarkers.IsValidIndex(Stage) || State->ObjectiveMarkers[Stage] != Id)
+        {
+            Player.ClientFeedback(TEXT("Terminal indisponivel nesta etapa."), false);
+            return;
+        }
+        State->Mission = static_cast<EBreachMission>(Stage + 1);
+        RefreshLocks();
+        State->ForceNetUpdate();
+        Player.ClientFeedback(TEXT("Objetivo concluido."), false);
+        return;
+    }
+
+    if (Marker.Role != EBreachMarker::Search) { return; }
+    ABreachRunPlayerState* Progress = Player.GetPlayerState<ABreachRunPlayerState>();
+    if (!Progress) { return; }
+    const int32 Round = FMath::Max(1, State->Round);
+    if (Progress->HasSearched(Round))
+    {
+        Player.ClientFeedback(TEXT("Você já pesquisou nesta rodada."), false);
+        return;
+    }
+    const int32 RoundSeed = BreachMap::DeriveSeed(SessionSeed, "LootRound", Round);
+    const int32 PlayerSeed = BreachMap::DeriveSeed(RoundSeed, "PlayerSearch", Progress->GetPlayerId());
+    FRandomStream Loot(BreachMap::DeriveSeed(PlayerSeed, "Loot", Id));
+    const bool bLuckyNecklace = Player.HasLuckyNecklace();
+    const auto RollItem = [&Loot, bLuckyNecklace, &Marker](const FBreachItem* Previous)
+    {
+        const EBreachItemKind Excluded = Previous && Previous->Kind != EBreachItemKind::Weapon ?
+            Previous->Kind : EBreachItemKind::Empty;
+        const EBreachItemKind Kind = BreachItems::DrawSupply(Loot, !bLuckyNecklace, Marker.LootBox, Excluded);
+        if (Kind == EBreachItemKind::Empty) { return FBreachItem(); }
+        if (Kind != EBreachItemKind::Weapon) { return FBreachItem::Make(Kind); }
+        const double Roll = Loot.FRand();
+        const int32 Tier = Roll < .45 ? 0 : Roll < .75 ? 1 : Roll < .93 ? 2 : Roll < .995 ? 3 : 4;
+        TArray<int32> Candidates;
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(BreachMatch::Weapons); ++Index)
+        {
+            const auto& Weapon = BreachMatch::Weapons[Index];
+            if (!Weapon.bPreviewOnly && Weapon.RarityTier == Tier &&
+                (!Previous || Previous->Kind != EBreachItemKind::Weapon || Previous->Weapon != Index))
+            {
+                Candidates.Add(Index);
+            }
+        }
+        if (Candidates.IsEmpty())
+        {
+            return Marker.LootBox == EBreachLootBox::Miscellaneous && Excluded != EBreachItemKind::Medical ?
+                FBreachItem::Make(EBreachItemKind::Medical) : FBreachItem();
+        }
+        const int32 Index = Candidates[Loot.RandRange(0, Candidates.Num() - 1)];
+        return FBreachItem::Make(Kind, Index, BreachMatch::Weapons[Index].Capacity);
+    };
+    UWorld& World = *GetWorld();
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachSearchLoot), false, &Player);
+    FVector Side = (Player.GetActorLocation() - Marker.Position).GetSafeNormal2D();
+    if (Side.IsNearlyZero()) { Side = FVector::ForwardVector; }
+    TArray<ABreachPickup*, TInlineAllocator<2>> Drops;
+    for (int32 Slot = 0; Slot < (bLuckyNecklace ? 2 : 1); ++Slot)
+    {
+        const FBreachItem Item = RollItem(Drops.IsEmpty() ? nullptr : &Drops[0]->GetItem());
+        if (Item.IsEmpty()) { continue; }
+        ABreachPickup* Pickup = nullptr;
+        for (int32 Offset = 0; Offset < 12 && !Pickup; ++Offset)
+        {
+            const float Angle = (Offset % 6) * 60.0f;
+            const float Radius = Offset < 6 ? 75.0f : 120.0f;
+            const FVector Probe = Marker.Position + Side.RotateAngleAxis(Angle, FVector::UpVector) * Radius;
+            FHitResult Floor;
+            if (!World.LineTraceSingleByChannel(Floor, Probe + FVector(0, 0, 120), Probe - FVector(0, 0, 70),
+                ECC_Visibility, Query) || Floor.ImpactNormal.Z < 0.7f || Cast<ABreachPickup>(Floor.GetActor()))
+            {
+                continue;
+            }
+            const FVector Location = Floor.ImpactPoint + FVector(0, 0, 14);
+            if (!World.OverlapBlockingTestByChannel(Location, FQuat::Identity, ECC_Visibility,
+                FCollisionShape::MakeBox(FVector(24, 17, 12)), Query))
+            {
+                Pickup = ABreachPickup::Place(World, Item, Location);
+            }
+        }
+        if (!Pickup)
+        {
+            for (ABreachPickup* Drop : Drops) { Drop->Destroy(); }
+            Player.ClientFeedback(TEXT("Sem espaço para o saque. Recolha os itens próximos e tente novamente."), false);
+            return;
+        }
+        Drops.Add(Pickup);
+    }
+    if (Drops.IsEmpty() && Marker.LootBox != EBreachLootBox::Miscellaneous)
+    {
+        UE_CLOG(!UE_BUILD_SHIPPING, LogTemp, Warning, TEXT("Loot: caixa %d sem conteúdo elegível"), Id);
+        Player.ClientFeedback(TEXT("Nenhum item elegível nesta caixa."), false);
+        return;
+    }
+    Progress->MarkSearch(Round);
+    State->MulticastLootSound(Marker.Position);
+    const FString Feedback = Drops.IsEmpty() ? FString(TEXT("Compartimento vazio.")) : Drops.Num() == 2 ?
+        FString(TEXT("Cordão da Sorte revelou dois itens. Mire no saque e pressione E.")) :
+        FString::Printf(TEXT("%s encontrado. Mire no item e pressione E."), Drops[0]->GetItem().Name());
+    Player.ClientFeedback(Feedback, false);
+}
+
+void ABreachGameMode::TryInteract(ABreachPlayer& Player)
+{
+    const ABreachGameState* State = GetGameState<ABreachGameState>();
+    if (!State || !State->bMapReady || Player.GetHealth() <= 0 || !Player.GetController() ||
+        State->Mission == EBreachMission::Complete) { return; }
+    int32 Door, Marker;
+    ABreachPickup* Pickup = nullptr;
+    if (!State->FindInteraction(Player, Door, Marker, Pickup)) { return; }
+    if (IsValid(Pickup))
+    {
+        const FBreachItem& Item = Pickup->GetItem();
+        if (Item.Kind == EBreachItemKind::AmmoCrate)
+        {
+            Player.BuyAmmoAtCrate();
+            return;
+        }
+        const EBreachItemKind AmmoKind = BreachItems::CanonicalAmmo(Item.Kind);
+        const int32 PreviousReserve = Player.GetAmmoReserve(AmmoKind);
+        if (Player.StoreItem(Item))
+        {
+            const FString Feedback = AmmoKind == EBreachItemKind::Empty ?
+                FString::Printf(TEXT("%s no inventário."), Item.Name()) :
+                FString::Printf(TEXT("+%d %s na reserva."), Player.GetAmmoReserve(AmmoKind) - PreviousReserve, Item.Name());
+            Player.ClientFeedback(Feedback, false);
+            Pickup->Destroy();
+        }
+        else
+        {
+            Player.ClientFeedback(TEXT("Inventário cheio. Descarte um item para liberar espaço."), false);
+        }
+    }
+    else if (Door != INDEX_NONE) { AttemptDoor(Player, Door); }
+    else if (Marker != INDEX_NONE) { UseMarker(Player, Marker); }
+}
+
+void ABreachGameMode::RegisterKill(int32 EnemyId)
+{
+    Spawns.Defeat(EnemyId);
+}
+
+void ABreachGameMode::TryRestart()
+{
+    const ABreachGameState* State = GetGameState<ABreachGameState>();
+    if (bRestarting || !State || (State->Mission != EBreachMission::Complete && !ActivePlayers().IsEmpty())) { return; }
+    bRestarting = true;
+    FString MapOptions;
+    if (bLegacyMap)
+    {
+        int32 NextWorldSeed;
+        do { NextWorldSeed = BreachMap::NewSeed(); } while (NextWorldSeed == WorldSeed);
+        MapOptions = FString::Printf(TEXT("LegacyMap?WorldSeed=%d"), NextWorldSeed);
+    }
+    else
+    {
+        BreachMapV2::FRequest Next = MapRequest;
+        do { Next.Seed = BreachMapV2::NewSeed(); } while (Next.Seed == MapRequest.Seed);
+        MapOptions = BreachMapV2::Options(Next);
+    }
+    const FString Travel = FString::Printf(TEXT("%s?%s?SessionSeed=%d?%s%s"), *MatchSetup.Level,
+        *MapOptions, BreachMap::NewSeed(), *MatchSetup.Options(), bDebugMap ? TEXT("?BreachDebug") : TEXT(""));
+    if (!GetWorld()->ServerTravel(Travel, true)) { bRestarting = false; }
+}

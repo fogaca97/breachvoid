@@ -1,0 +1,13 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+graphify-out/
+__pycache__/
+*.pyc
+
+# Third-party assets installed by each collaborator.
+/Content/FPS_Weapon_Bundle/
+/Content/Breach/FreeAssets/Sounds/

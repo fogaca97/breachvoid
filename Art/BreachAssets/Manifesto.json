@@ -1,0 +1,3770 @@
+{
+  "iconUses": [
+    {
+      "id": "hud.health",
+      "icon": "heart",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.armor",
+      "icon": "vest",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.helmet",
+      "icon": "hard-hat",
+      "group": "hud",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "hud.ammo",
+      "icon": "ammo-box",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.reserve",
+      "icon": "boxes",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.reload",
+      "icon": "rotate-cw",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.stamina",
+      "icon": "activity",
+      "group": "hud",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "hud.sprint",
+      "icon": "footprints",
+      "group": "hud",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "hud.crouch",
+      "icon": "arrow-down-to-line",
+      "group": "hud",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "hud.flashlight",
+      "icon": "flashlight",
+      "group": "hud",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "hud.noise",
+      "icon": "audio-lines",
+      "group": "hud",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "hud.level",
+      "icon": "chevrons-up",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.xp",
+      "icon": "sparkles",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.round",
+      "icon": "timer",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "hud.luck",
+      "icon": "clover",
+      "group": "hud",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.search",
+      "icon": "search",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.double-search",
+      "icon": "clover-search",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.searched",
+      "icon": "circle-check",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.collect",
+      "icon": "hand",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.full",
+      "icon": "circle-alert",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.swap",
+      "icon": "arrow-left-right",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.drop",
+      "icon": "arrow-down-to-line",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.inspect",
+      "icon": "scan",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.open",
+      "icon": "door-open",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.close",
+      "icon": "door-closed",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.locked",
+      "icon": "lock",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.unlocked",
+      "icon": "lock-open",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.card",
+      "icon": "key-round",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.mechanism",
+      "icon": "cog",
+      "group": "interaction",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "interaction.barricade",
+      "icon": "construction",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.no-power",
+      "icon": "zap-off",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.restore",
+      "icon": "zap",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.container",
+      "icon": "package",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "interaction.unavailable",
+      "icon": "ban",
+      "group": "interaction",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.hit",
+      "icon": "crosshair",
+      "group": "combat",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "combat.critical",
+      "icon": "target",
+      "group": "combat",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "combat.kill",
+      "icon": "skull",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.insufficient",
+      "icon": "shield-minus",
+      "group": "combat",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "combat.break",
+      "icon": "shield-off",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.empty",
+      "icon": "circle-alert",
+      "group": "combat",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "combat.incompatible",
+      "icon": "ban",
+      "group": "combat",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "combat.burn",
+      "icon": "flame",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.freeze",
+      "icon": "snowflake",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.stun",
+      "icon": "zap",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.corrosion",
+      "icon": "droplet",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.explosion",
+      "icon": "bomb",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.gravity",
+      "icon": "orbit",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.repel",
+      "icon": "move-up-right",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "combat.recovery",
+      "icon": "rotate-ccw",
+      "group": "combat",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.ally",
+      "icon": "users",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.down",
+      "icon": "heart-pulse",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.revive",
+      "icon": "plus",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.drag",
+      "icon": "hand",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.dead",
+      "icon": "skull",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.spectator",
+      "icon": "eye",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.voice",
+      "icon": "mic",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.mute",
+      "icon": "mic-off",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.leader",
+      "icon": "crown",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.ready",
+      "icon": "check",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.waiting",
+      "icon": "hourglass",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.unstable",
+      "icon": "wifi-low",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "coop.disconnected",
+      "icon": "wifi-off",
+      "group": "coop",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.player",
+      "icon": "navigation",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.ally",
+      "icon": "users",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.partial",
+      "icon": "scan",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.objective",
+      "icon": "crosshair",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.secondary",
+      "icon": "flag",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.extraction",
+      "icon": "log-out",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.stairs",
+      "icon": "trending-up",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.elevator",
+      "icon": "arrow-up-down",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.locked",
+      "icon": "lock",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.energy",
+      "icon": "zap",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.infirmary",
+      "icon": "heart",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.laboratory",
+      "icon": "flask-conical",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.servers",
+      "icon": "server",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.machines",
+      "icon": "cog",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.containment",
+      "icon": "shield",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "map.ventilation",
+      "icon": "fan",
+      "group": "map",
+      "status": "catalogado_inativo"
+    },
+    {
+      "id": "ITM-01",
+      "icon": "medkit",
+      "group": "inventory",
+      "enum": "Medical",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-02",
+      "icon": "bullet-light",
+      "group": "inventory",
+      "enum": "Ammunition",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-03",
+      "icon": "bullet-medium",
+      "group": "inventory",
+      "enum": "RifleAmmo",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-04",
+      "icon": "bullet-heavy",
+      "group": "inventory",
+      "enum": "HeavyAmmo",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-05",
+      "icon": "shells",
+      "group": "inventory",
+      "enum": "ShotgunAmmo",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-06",
+      "icon": "bomb",
+      "group": "inventory",
+      "enum": "ExplosiveAmmo",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-07",
+      "icon": "fuel",
+      "group": "inventory",
+      "enum": "Fuel",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-08",
+      "icon": "battery-charging",
+      "group": "inventory",
+      "enum": "SpecialAmmo",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-09",
+      "icon": "cpu",
+      "group": "inventory",
+      "enum": "XPSupply",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-10",
+      "icon": "vest",
+      "group": "inventory",
+      "enum": "Vest",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-11",
+      "icon": "hard-hat",
+      "group": "inventory",
+      "enum": "Helmet",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-12",
+      "icon": "target",
+      "group": "inventory",
+      "enum": "Sight",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-13",
+      "icon": "flashlight",
+      "group": "inventory",
+      "enum": "Light",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-14",
+      "icon": "grip",
+      "group": "inventory",
+      "enum": "Grip",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-15",
+      "icon": "cylinder",
+      "group": "inventory",
+      "enum": "Suppressor",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-16",
+      "icon": "magazine",
+      "group": "inventory",
+      "enum": "AlternateMagazine",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-17",
+      "icon": "crosshair",
+      "group": "inventory",
+      "enum": "Turret",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-18",
+      "icon": "bot",
+      "group": "inventory",
+      "enum": "Robot",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-19",
+      "icon": "radar",
+      "group": "inventory",
+      "enum": "Detector",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-20",
+      "icon": "radio",
+      "group": "inventory",
+      "enum": "Decoy",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-21",
+      "icon": "shield-check",
+      "group": "inventory",
+      "enum": "Defense",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-22",
+      "icon": "credit-card",
+      "group": "inventory",
+      "enum": "Keycard",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-23",
+      "icon": "scan-line",
+      "group": "inventory",
+      "enum": "AccessTool",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ITM-24",
+      "icon": "necklace",
+      "group": "inventory",
+      "enum": "Spotlight",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "P01",
+      "icon": "P01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "P02",
+      "icon": "P02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "P03",
+      "icon": "P03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SM01",
+      "icon": "SM01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SM02",
+      "icon": "SM02",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "SM03",
+      "icon": "SM03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SM04",
+      "icon": "SM04",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "AR01",
+      "icon": "AR01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "AR02",
+      "icon": "AR02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "AR03",
+      "icon": "AR03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "AR04",
+      "icon": "AR04",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "AR05",
+      "icon": "AR05",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SG01",
+      "icon": "SG01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SG02",
+      "icon": "SG02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SG03",
+      "icon": "SG03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SR01",
+      "icon": "SR01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SR02",
+      "icon": "SR02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "SR03",
+      "icon": "SR03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "MG01",
+      "icon": "MG01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "MG02",
+      "icon": "MG02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "MG03",
+      "icon": "MG03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "HW01",
+      "icon": "HW01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "HW02",
+      "icon": "HW02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "HW03",
+      "icon": "HW03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "HW04",
+      "icon": "HW04",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "HW05",
+      "icon": "HW05",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "HW06",
+      "icon": "HW06",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "ML01",
+      "icon": "ML01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ML02",
+      "icon": "ML02",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "ML03",
+      "icon": "ML03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ML04",
+      "icon": "ML04",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ML05",
+      "icon": "ML05",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "ML06",
+      "icon": "ML06",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "ML07",
+      "icon": "ML07",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "ML08",
+      "icon": "ML08",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "ML09",
+      "icon": "ML09",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "ML10",
+      "icon": "ML10",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX01",
+      "icon": "EX01",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX02",
+      "icon": "EX02",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX03",
+      "icon": "EX03",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX04",
+      "icon": "EX04",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX05",
+      "icon": "EX05",
+      "group": "arsenal",
+      "status": "provisorio"
+    },
+    {
+      "id": "EX06",
+      "icon": "EX06",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX07",
+      "icon": "EX07",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    },
+    {
+      "id": "EX08",
+      "icon": "EX08",
+      "group": "arsenal",
+      "status": "integrado_sem_teste"
+    }
+  ],
+  "icons": {
+    "AR01": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "dd07b0c68c01b953423ee7ffd5491339efc787c667a80207a1587714ad0cab78",
+      "svg": "Art/BreachAssets/SVG/AR01.svg",
+      "master": "Art/BreachAssets/Mestres/AR01.png",
+      "unreal": "BreachVisuals/Icons/AR01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "AR02": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "bf5e3c4811713cc2daabf4d81bd3cec5e230c4ae39f7c670edb819044c1f198a",
+      "svg": "Art/BreachAssets/SVG/AR02.svg",
+      "master": "Art/BreachAssets/Mestres/AR02.png",
+      "unreal": "BreachVisuals/Icons/AR02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "AR03": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "74782cbe4e485faf35467efb62a855ff66a2b5af2faea3d2a3ed4fe648d1a95d",
+      "svg": "Art/BreachAssets/SVG/AR03.svg",
+      "master": "Art/BreachAssets/Mestres/AR03.png",
+      "unreal": "BreachVisuals/Icons/AR03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "AR04": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "78776a166013fd8c3bd780fd639a80a781664ce0a15a91c32f98c87d6ad05333",
+      "svg": "Art/BreachAssets/SVG/AR04.svg",
+      "master": "Art/BreachAssets/Mestres/AR04.png",
+      "unreal": "BreachVisuals/Icons/AR04.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "AR05": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "7232be10ea6d01d5e1d072bb6d7792f344a57552820066e496bdd8639fc6907b",
+      "svg": "Art/BreachAssets/SVG/AR05.svg",
+      "master": "Art/BreachAssets/Mestres/AR05.png",
+      "unreal": "BreachVisuals/Icons/AR05.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX01": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "3a79fbb36b0afea8b45926f6efd9b7132548d66d3174002132f31ca917af26f2",
+      "svg": "Art/BreachAssets/SVG/EX01.svg",
+      "master": "Art/BreachAssets/Mestres/EX01.png",
+      "unreal": "BreachVisuals/Icons/EX01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX02": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "d9a459b50c499dd09d5628b558b60d87dcfe010bc8e5a01622e37184a4fb4178",
+      "svg": "Art/BreachAssets/SVG/EX02.svg",
+      "master": "Art/BreachAssets/Mestres/EX02.png",
+      "unreal": "BreachVisuals/Icons/EX02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX03": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "b8c89b61847f9ec2aab544fed83e02bcd17f812aa204f1f18b3e98ccc87d3457",
+      "svg": "Art/BreachAssets/SVG/EX03.svg",
+      "master": "Art/BreachAssets/Mestres/EX03.png",
+      "unreal": "BreachVisuals/Icons/EX03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX04": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "ea031dc9208e83caf758bb181d3c8d76879f1456c604e2f08885c8f752a4c41c",
+      "svg": "Art/BreachAssets/SVG/EX04.svg",
+      "master": "Art/BreachAssets/Mestres/EX04.png",
+      "unreal": "BreachVisuals/Icons/EX04.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX05": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "7b16cde1f19a9fe02b3b5197ecee8d3d57e354b3956dd502b0ae796e83b42037",
+      "svg": "Art/BreachAssets/SVG/EX05.svg",
+      "master": "Art/BreachAssets/Mestres/EX05.png",
+      "unreal": "BreachVisuals/Icons/EX05.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "EX06": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "203b3d14b185ba4507df9b71c3e15473ba61ae3a65204b3d2675daa3eec0bfb4",
+      "svg": "Art/BreachAssets/SVG/EX06.svg",
+      "master": "Art/BreachAssets/Mestres/EX06.png",
+      "unreal": "BreachVisuals/Icons/EX06.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX07": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "af7b28f9c24133c80d06ccef80255c014a1ffbc49990442aba1b6ec32e4e58d1",
+      "svg": "Art/BreachAssets/SVG/EX07.svg",
+      "master": "Art/BreachAssets/Mestres/EX07.png",
+      "unreal": "BreachVisuals/Icons/EX07.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "EX08": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "ea031dc9208e83caf758bb181d3c8d76879f1456c604e2f08885c8f752a4c41c",
+      "svg": "Art/BreachAssets/SVG/EX08.svg",
+      "master": "Art/BreachAssets/Mestres/EX08.png",
+      "unreal": "BreachVisuals/Icons/EX08.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "HW01": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "ab699304884244f4d8a85f66a6a0b8d166c6c0e4d5606d3d52111002d8583d4a",
+      "svg": "Art/BreachAssets/SVG/HW01.svg",
+      "master": "Art/BreachAssets/Mestres/HW01.png",
+      "unreal": "BreachVisuals/Icons/HW01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "HW02": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "96b06680eaf71093040c493dd8cec819af4def4d7c6dd0125d67482827b7b119",
+      "svg": "Art/BreachAssets/SVG/HW02.svg",
+      "master": "Art/BreachAssets/Mestres/HW02.png",
+      "unreal": "BreachVisuals/Icons/HW02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "HW03": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "55391cdbddc9d00c9decbe1fa99a1d2aca75761bda98aa173613e0a31612b758",
+      "svg": "Art/BreachAssets/SVG/HW03.svg",
+      "master": "Art/BreachAssets/Mestres/HW03.png",
+      "unreal": "BreachVisuals/Icons/HW03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "HW04": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "11a310f8754be8a7a4b001133ca759dab8a5105dd657384fb2a73df0b8a88c70",
+      "svg": "Art/BreachAssets/SVG/HW04.svg",
+      "master": "Art/BreachAssets/Mestres/HW04.png",
+      "unreal": "BreachVisuals/Icons/HW04.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "HW05": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "da4a00883bd9863d00b99dab16f88ebd30bb3571334d52e39e2720f71bd7378f",
+      "svg": "Art/BreachAssets/SVG/HW05.svg",
+      "master": "Art/BreachAssets/Mestres/HW05.png",
+      "unreal": "BreachVisuals/Icons/HW05.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "HW06": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "3ed1334208c003eb621f0db1708b815aa25566b0aa3f72fe5f43cad56de31854",
+      "svg": "Art/BreachAssets/SVG/HW06.svg",
+      "master": "Art/BreachAssets/Mestres/HW06.png",
+      "unreal": "BreachVisuals/Icons/HW06.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "MG01": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "a767b08cfddc89018a62d03db8b2c41f22f913ccaba35e64e06240c4801281dd",
+      "svg": "Art/BreachAssets/SVG/MG01.svg",
+      "master": "Art/BreachAssets/Mestres/MG01.png",
+      "unreal": "BreachVisuals/Icons/MG01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "MG02": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "0d78250ab84b73ec35b82c89402173098b6211578e7b9f6bd909c0bb8e86bc07",
+      "svg": "Art/BreachAssets/SVG/MG02.svg",
+      "master": "Art/BreachAssets/Mestres/MG02.png",
+      "unreal": "BreachVisuals/Icons/MG02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "MG03": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "0d78250ab84b73ec35b82c89402173098b6211578e7b9f6bd909c0bb8e86bc07",
+      "svg": "Art/BreachAssets/SVG/MG03.svg",
+      "master": "Art/BreachAssets/Mestres/MG03.png",
+      "unreal": "BreachVisuals/Icons/MG03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "ML01": {
+      "author": "Frontend Pashtet",
+      "license": "CC0-1.0",
+      "url": "https://drxwat.itch.io/melee-weapon-pack",
+      "version": "7c99dca247d1f92f855a444b02d6c9e6119888a762daa491569de2e12d60b67c",
+      "sha256": "b0b28950f0f8189dd072351319239799e432c68c433f671e519fb6e04e6565f4",
+      "svg": "Art/BreachAssets/SVG/ML01.svg",
+      "master": "Art/BreachAssets/Mestres/ML01.png",
+      "unreal": "BreachVisuals/Icons/ML01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "ML02": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "c62b580826851afd9adc9802483be0487197d92abbbafd7f87b87a6f5838ac8d",
+      "svg": "Art/BreachAssets/SVG/ML02.svg",
+      "master": "Art/BreachAssets/Mestres/ML02.png",
+      "unreal": "BreachVisuals/Icons/ML02.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ML03": {
+      "author": "Grab3D",
+      "license": "CC0-1.0",
+      "url": "https://grab3d.com/models/tools/sledgehammer/",
+      "version": "0e4a5dd0d065394879861af07c6b24f5ed509a539c3c0ef1e27fe14ad422f59b",
+      "sha256": "035c97cffdea9e9918a6127d5c5592b4c11973537f42c6166aace0d66f0e3274",
+      "svg": "Art/BreachAssets/SVG/ML03.svg",
+      "master": "Art/BreachAssets/Mestres/ML03.png",
+      "unreal": "BreachVisuals/Icons/ML03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "ML04": {
+      "author": "Frontend Pashtet",
+      "license": "CC0-1.0",
+      "url": "https://drxwat.itch.io/melee-weapon-pack",
+      "version": "7c99dca247d1f92f855a444b02d6c9e6119888a762daa491569de2e12d60b67c",
+      "sha256": "85b555619b4d24efe06afca9e122bcdf567e32f6ecaf87ae043a625e7732d4d6",
+      "svg": "Art/BreachAssets/SVG/ML04.svg",
+      "master": "Art/BreachAssets/Mestres/ML04.png",
+      "unreal": "BreachVisuals/Icons/ML04.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "ML05": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "c21b95c581470cccafdca3b234cc5424bfc54026e531a9a1548203913ebad16d",
+      "svg": "Art/BreachAssets/SVG/ML05.svg",
+      "master": "Art/BreachAssets/Mestres/ML05.png",
+      "unreal": "BreachVisuals/Icons/ML05.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ML06": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "b8eb643513ec130b39512651290d87f9d8eb7a840bd7b83e939d70f4fcb4eaf8",
+      "svg": "Art/BreachAssets/SVG/ML06.svg",
+      "master": "Art/BreachAssets/Mestres/ML06.png",
+      "unreal": "BreachVisuals/Icons/ML06.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ML07": {
+      "author": "Grab3D",
+      "license": "CC0-1.0",
+      "url": "https://grab3d.com/models/tools/circular-saw/",
+      "version": "b8ccad30628b463504f4146594f0a254ca63243681c32e46659727852b58b430",
+      "sha256": "a9579b597f140c86c3996d9194faf69dcb138a4c2e4a97c06749608ce9397d6d",
+      "svg": "Art/BreachAssets/SVG/ML07.svg",
+      "master": "Art/BreachAssets/Mestres/ML07.png",
+      "unreal": "BreachVisuals/Icons/ML07.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "ML08": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "cede4d62af1c0895fed177e7c98ab46b590233336f47f32295931e858771c4ec",
+      "svg": "Art/BreachAssets/SVG/ML08.svg",
+      "master": "Art/BreachAssets/Mestres/ML08.png",
+      "unreal": "BreachVisuals/Icons/ML08.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ML09": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "8a41de6fbf8f19a367c5b48883a91d0b019b38e8819cfee5501a88031e9e02fc",
+      "svg": "Art/BreachAssets/SVG/ML09.svg",
+      "master": "Art/BreachAssets/Mestres/ML09.png",
+      "unreal": "BreachVisuals/Icons/ML09.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ML10": {
+      "author": "Grab3D",
+      "license": "CC0-1.0",
+      "url": "https://grab3d.com/models/tools/bolt-cutter/",
+      "version": "b798b54db8ee9c02e4a48adee20c9f310c27732a47155d42b2e643acc4d3d7d8",
+      "sha256": "4055d6c697f9da6c3001bbfad731bf81ed0ce08b4a01a08c9a2f0f76c5c338ad",
+      "svg": "Art/BreachAssets/SVG/ML10.svg",
+      "master": "Art/BreachAssets/Mestres/ML10.png",
+      "unreal": "BreachVisuals/Icons/ML10.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "P01": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "607f4bc1c9f1f8f17e5f500501913d212441b14847c0a1d453a4eb5099fc8e64",
+      "svg": "Art/BreachAssets/SVG/P01.svg",
+      "master": "Art/BreachAssets/Mestres/P01.png",
+      "unreal": "BreachVisuals/Icons/P01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "P02": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "e3c7038d2f9e9593f639f0b4c9a788b2d2f6a5092f9a3f6667e10dfa4d9af08d",
+      "svg": "Art/BreachAssets/SVG/P02.svg",
+      "master": "Art/BreachAssets/Mestres/P02.png",
+      "unreal": "BreachVisuals/Icons/P02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "P03": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "9ffe17e161e5775ec80d79ea8fedc478feb89c9a35975d8fcacc9bbcf4265bc6",
+      "svg": "Art/BreachAssets/SVG/P03.svg",
+      "master": "Art/BreachAssets/Mestres/P03.png",
+      "unreal": "BreachVisuals/Icons/P03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SG01": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "fd3adda906f19822897c0adb1f4ac980cefa5d8f54fc4ba77e1e42738e5d0734",
+      "svg": "Art/BreachAssets/SVG/SG01.svg",
+      "master": "Art/BreachAssets/Mestres/SG01.png",
+      "unreal": "BreachVisuals/Icons/SG01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SG02": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "3dfbb07abcbbb98ef5610991af23a6fc5d3976582c69bdbf748b034106a3f6a0",
+      "svg": "Art/BreachAssets/SVG/SG02.svg",
+      "master": "Art/BreachAssets/Mestres/SG02.png",
+      "unreal": "BreachVisuals/Icons/SG02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SG03": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "c61ed30436f09d3a49701af20a30e52723a13863e376fb8c51beca5ac3df99fc",
+      "svg": "Art/BreachAssets/SVG/SG03.svg",
+      "master": "Art/BreachAssets/Mestres/SG03.png",
+      "unreal": "BreachVisuals/Icons/SG03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SM01": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "3dea5068a131b98b40689048f15eb61666c71da56ce5bce2f2c67154675941e6",
+      "svg": "Art/BreachAssets/SVG/SM01.svg",
+      "master": "Art/BreachAssets/Mestres/SM01.png",
+      "unreal": "BreachVisuals/Icons/SM01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SM02": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "153bd29b729a4a70679a4c6c3d6f948ec2cf4bd3b719949968e6bc0233a27868",
+      "svg": "Art/BreachAssets/SVG/SM02.svg",
+      "master": "Art/BreachAssets/Mestres/SM02.png",
+      "unreal": "BreachVisuals/Icons/SM02.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "SM03": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "db315ffa92868bcce243063b2f95856a2df9c1568cef76ef80b40bdc7a534d0c",
+      "svg": "Art/BreachAssets/SVG/SM03.svg",
+      "master": "Art/BreachAssets/Mestres/SM03.png",
+      "unreal": "BreachVisuals/Icons/SM03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SM04": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "1743c2ceb3637bad9ce959f0a0c5f9bc8cb12dd85a79ff8e49decce764c1b17d",
+      "svg": "Art/BreachAssets/SVG/SM04.svg",
+      "master": "Art/BreachAssets/Mestres/SM04.png",
+      "unreal": "BreachVisuals/Icons/SM04.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SR01": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "aed403c411b66e2656710a2e8d31b1671e5ce83c6cc6f1d2bc9117a940bd3d32",
+      "svg": "Art/BreachAssets/SVG/SR01.svg",
+      "master": "Art/BreachAssets/Mestres/SR01.png",
+      "unreal": "BreachVisuals/Icons/SR01.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SR02": {
+      "author": "Polyy.AI",
+      "license": "CC0-1.0",
+      "url": "https://polyyai.itch.io/3d-low-poly-guns-pack",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "sha256": "a6aa221191a2504af24ef60802ebc81ba5ed16baae6f111cd227b8a2bb47c2ce",
+      "svg": "Art/BreachAssets/SVG/SR02.svg",
+      "master": "Art/BreachAssets/Mestres/SR02.png",
+      "unreal": "BreachVisuals/Icons/SR02.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "SR03": {
+      "author": "Chilly Durango",
+      "license": "CC0-1.0",
+      "url": "https://chilly-durango.itch.io/low-poly-firearms",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "sha256": "74782cbe4e485faf35467efb62a855ff66a2b5af2faea3d2a3ed4fe648d1a95d",
+      "svg": "Art/BreachAssets/SVG/SR03.svg",
+      "master": "Art/BreachAssets/Mestres/SR03.png",
+      "unreal": "BreachVisuals/Icons/SR03.png",
+      "modifications": "Projeção ortográfica da malha importada; plano transparente"
+    },
+    "activity": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/activity.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "c6451c37867368c61239e6acbdd109c360580a8bbe8549bf93afd6137c71bc28",
+      "svg": "Art/BreachAssets/SVG/activity.svg",
+      "master": "Art/BreachAssets/Mestres/activity.png",
+      "unreal": "BreachVisuals/Icons/activity.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ammo-box": {
+      "author": "sbed",
+      "license": "CC-BY-3.0",
+      "url": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/sbed/ammo-box.svg",
+      "version": "82d948812bfe3f269ef8f731dcdb07b08160edc4",
+      "sha256": "4ad97e13e7209380d033a467c71a18dd5b7e826bd5ab7d6db1f935c4a34e4607",
+      "svg": "Art/BreachAssets/SVG/ammo-box.svg",
+      "master": "Art/BreachAssets/Mestres/ammo-box.png",
+      "unreal": "BreachVisuals/Icons/ammo-box.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "arrow-down-to-line": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/arrow-down-to-line.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "2d397ccaa305510ed893065b5a0e284d8646fee7fe442a6f1907705dbc411c9f",
+      "svg": "Art/BreachAssets/SVG/arrow-down-to-line.svg",
+      "master": "Art/BreachAssets/Mestres/arrow-down-to-line.png",
+      "unreal": "BreachVisuals/Icons/arrow-down-to-line.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "arrow-left-right": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/arrow-left-right.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "4da2a8f5ffab7b827cba87bde1fa3513fdc61c9925f0b1830e3e3a3aa469a53c",
+      "svg": "Art/BreachAssets/SVG/arrow-left-right.svg",
+      "master": "Art/BreachAssets/Mestres/arrow-left-right.png",
+      "unreal": "BreachVisuals/Icons/arrow-left-right.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "arrow-up-down": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/arrow-up-down.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "19de35ae5798442cc73c8d12f84a05872667a25f7a718ba24b30800273129c73",
+      "svg": "Art/BreachAssets/SVG/arrow-up-down.svg",
+      "master": "Art/BreachAssets/Mestres/arrow-up-down.png",
+      "unreal": "BreachVisuals/Icons/arrow-up-down.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "audio-lines": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/audio-lines.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "fedc00316590f614bbf88b4b4178bea26354230841396af516763e7fad15cc59",
+      "svg": "Art/BreachAssets/SVG/audio-lines.svg",
+      "master": "Art/BreachAssets/Mestres/audio-lines.png",
+      "unreal": "BreachVisuals/Icons/audio-lines.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "ban": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/ban.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "9d38e4fd65b846e8499a73291fb525e668b4f45fc70386a1309fda74af88d9a3",
+      "svg": "Art/BreachAssets/SVG/ban.svg",
+      "master": "Art/BreachAssets/Mestres/ban.png",
+      "unreal": "BreachVisuals/Icons/ban.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "battery-charging": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/battery-charging.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "4ee1fdb615d376de24b3b30d7a1839cbdca5beeeb16ff6ac427d512cb90f68aa",
+      "svg": "Art/BreachAssets/SVG/battery-charging.svg",
+      "master": "Art/BreachAssets/Mestres/battery-charging.png",
+      "unreal": "BreachVisuals/Icons/battery-charging.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "bomb": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/bomb.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "f0acb712cc7aca1376d8c012a33192baa4f6cebbb3885831bb3b1cea34c5adf6",
+      "svg": "Art/BreachAssets/SVG/bomb.svg",
+      "master": "Art/BreachAssets/Mestres/bomb.png",
+      "unreal": "BreachVisuals/Icons/bomb.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "bot": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/bot.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "4bdca03310ac26ac598370070b124e9026288d36a8e6043494d26483a316004c",
+      "svg": "Art/BreachAssets/SVG/bot.svg",
+      "master": "Art/BreachAssets/Mestres/bot.png",
+      "unreal": "BreachVisuals/Icons/bot.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "boxes": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/boxes.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "ca709edd5adda73857060385a36f910ab8f1c740c8f12ca689a7296845c26134",
+      "svg": "Art/BreachAssets/SVG/boxes.svg",
+      "master": "Art/BreachAssets/Mestres/boxes.png",
+      "unreal": "BreachVisuals/Icons/boxes.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "bullet-heavy": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "b635707b759e7433ba31dafd4c49ef6d28d1cff422d17ff2749742ef2cf15b09",
+      "svg": "Art/BreachAssets/SVG/bullet-heavy.svg",
+      "master": "Art/BreachAssets/Mestres/bullet-heavy.png",
+      "unreal": "BreachVisuals/Icons/bullet-heavy.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "bullet-light": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "b1360a0a657d24af673598c739ce64c309a50851bcf5e6546047e30961db1326",
+      "svg": "Art/BreachAssets/SVG/bullet-light.svg",
+      "master": "Art/BreachAssets/Mestres/bullet-light.png",
+      "unreal": "BreachVisuals/Icons/bullet-light.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "bullet-medium": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "393983e67cd1d3e8858c392d34d83c58838c8f0f20501636976ad520d4742370",
+      "svg": "Art/BreachAssets/SVG/bullet-medium.svg",
+      "master": "Art/BreachAssets/Mestres/bullet-medium.png",
+      "unreal": "BreachVisuals/Icons/bullet-medium.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "check": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/check.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "4131f6e3adbe544a01ce3a5fa957564d19aa3ad6c1939452022a067b7c28f256",
+      "svg": "Art/BreachAssets/SVG/check.svg",
+      "master": "Art/BreachAssets/Mestres/check.png",
+      "unreal": "BreachVisuals/Icons/check.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "chevrons-up": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/chevrons-up.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "ac2b85729d0b9d7469b84e25896c34f7d4a57cf6b46b8530941b6bc9281c287a",
+      "svg": "Art/BreachAssets/SVG/chevrons-up.svg",
+      "master": "Art/BreachAssets/Mestres/chevrons-up.png",
+      "unreal": "BreachVisuals/Icons/chevrons-up.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "circle-alert": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "0ce4c3b3575579b3c573b84a08865c0cde62db69618ba52b96d37b511a93f331",
+      "svg": "Art/BreachAssets/SVG/circle-alert.svg",
+      "master": "Art/BreachAssets/Mestres/circle-alert.png",
+      "unreal": "BreachVisuals/Icons/circle-alert.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "circle-check": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/circle-check.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "62418a3e4351c69874af332d3c61755699fc3b90259725587e7622f5b29a5ad4",
+      "svg": "Art/BreachAssets/SVG/circle-check.svg",
+      "master": "Art/BreachAssets/Mestres/circle-check.png",
+      "unreal": "BreachVisuals/Icons/circle-check.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "clover": {
+      "author": "lorc",
+      "license": "CC-BY-3.0",
+      "url": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/clover.svg",
+      "version": "82d948812bfe3f269ef8f731dcdb07b08160edc4",
+      "sha256": "756da65ccc64d8ff35335b89fd26e6f9fb8a04210cae50f8d726da4447666ce1",
+      "svg": "Art/BreachAssets/SVG/clover.svg",
+      "master": "Art/BreachAssets/Mestres/clover.png",
+      "unreal": "BreachVisuals/Icons/clover.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "clover-search": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "626965ce3e8bbe33fda28057f76b8b39c206fe1646d71c447e64eedf09e52622",
+      "svg": "Art/BreachAssets/SVG/clover-search.svg",
+      "master": "Art/BreachAssets/Mestres/clover-search.png",
+      "unreal": "BreachVisuals/Icons/clover-search.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "cog": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/cog.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "b6472c90ab4f3e2e86548def52c6638a307b18d074fa4cca66211496e17efa81",
+      "svg": "Art/BreachAssets/SVG/cog.svg",
+      "master": "Art/BreachAssets/Mestres/cog.png",
+      "unreal": "BreachVisuals/Icons/cog.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "construction": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/construction.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "71f748f54d4608ecc8e2d031b47e6919dd932b941fe1695a4dcb9db6041e4c59",
+      "svg": "Art/BreachAssets/SVG/construction.svg",
+      "master": "Art/BreachAssets/Mestres/construction.png",
+      "unreal": "BreachVisuals/Icons/construction.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "cpu": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/cpu.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "9f25dcfae52b4ef05bab315016e43d23ba5ffdc927ad5c8287d08e26238c2add",
+      "svg": "Art/BreachAssets/SVG/cpu.svg",
+      "master": "Art/BreachAssets/Mestres/cpu.png",
+      "unreal": "BreachVisuals/Icons/cpu.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "credit-card": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/credit-card.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "455cfdf23944011137e917d8753aebecd7f7abce706561d7a09f7420812ca268",
+      "svg": "Art/BreachAssets/SVG/credit-card.svg",
+      "master": "Art/BreachAssets/Mestres/credit-card.png",
+      "unreal": "BreachVisuals/Icons/credit-card.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "crosshair": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/crosshair.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "d1f3868ddc1bb6aa1b69109bf33a14cb865aa3caa5ce8ca7270fc2156d826b97",
+      "svg": "Art/BreachAssets/SVG/crosshair.svg",
+      "master": "Art/BreachAssets/Mestres/crosshair.png",
+      "unreal": "BreachVisuals/Icons/crosshair.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "crown": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/crown.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "418c4ce7b15ec7612f2b70ab31bf7ae30b71132db515cf0ccced1894af342ce1",
+      "svg": "Art/BreachAssets/SVG/crown.svg",
+      "master": "Art/BreachAssets/Mestres/crown.png",
+      "unreal": "BreachVisuals/Icons/crown.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "cylinder": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/cylinder.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "b26f86c00a23f62113444d62477c973163368286d4232a678f83ff0ba1e938dd",
+      "svg": "Art/BreachAssets/SVG/cylinder.svg",
+      "master": "Art/BreachAssets/Mestres/cylinder.png",
+      "unreal": "BreachVisuals/Icons/cylinder.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "door-closed": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/door-closed.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "ca8328940566886a973768a47a65ebd3e9465617aa9e3809fcf3606e58cf8ced",
+      "svg": "Art/BreachAssets/SVG/door-closed.svg",
+      "master": "Art/BreachAssets/Mestres/door-closed.png",
+      "unreal": "BreachVisuals/Icons/door-closed.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "door-open": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/door-open.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "340e9af55c26a5d048ab98df236e77af164afe218bb3e5b55bbfe6a5dcbd3c9f",
+      "svg": "Art/BreachAssets/SVG/door-open.svg",
+      "master": "Art/BreachAssets/Mestres/door-open.png",
+      "unreal": "BreachVisuals/Icons/door-open.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "droplet": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/droplet.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "11b3b4e132df95a7e6ca035b6928212e6ff6952221333abce13ef0169a127843",
+      "svg": "Art/BreachAssets/SVG/droplet.svg",
+      "master": "Art/BreachAssets/Mestres/droplet.png",
+      "unreal": "BreachVisuals/Icons/droplet.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "eye": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/eye.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "cef8d455bfd467de7ce16cec60e1a8c10b7893e107fac154d28f80988c61128a",
+      "svg": "Art/BreachAssets/SVG/eye.svg",
+      "master": "Art/BreachAssets/Mestres/eye.png",
+      "unreal": "BreachVisuals/Icons/eye.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "fan": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/fan.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "911acc38c06d8818c2293266514e9b62159b6aca206e0af274caf65c61c0dbd1",
+      "svg": "Art/BreachAssets/SVG/fan.svg",
+      "master": "Art/BreachAssets/Mestres/fan.png",
+      "unreal": "BreachVisuals/Icons/fan.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "flag": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/flag.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "0693b6b996ccc1d3d183dbd978f2332e7de75b053b59011c2fc92635d698b888",
+      "svg": "Art/BreachAssets/SVG/flag.svg",
+      "master": "Art/BreachAssets/Mestres/flag.png",
+      "unreal": "BreachVisuals/Icons/flag.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "flame": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/flame.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "038f3903e1fe99f8d1180268437ae008f58e8010c3f3e381f4a7d0f9477d9ce3",
+      "svg": "Art/BreachAssets/SVG/flame.svg",
+      "master": "Art/BreachAssets/Mestres/flame.png",
+      "unreal": "BreachVisuals/Icons/flame.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "flashlight": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/flashlight.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "c6613b8ebfd2bfa22353d29b3781c83f91918401074facfa507bb19e08f70700",
+      "svg": "Art/BreachAssets/SVG/flashlight.svg",
+      "master": "Art/BreachAssets/Mestres/flashlight.png",
+      "unreal": "BreachVisuals/Icons/flashlight.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "flask-conical": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/flask-conical.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "d997a04e33f5eba13d3af8b901190a6d5700f84d33f5128a23b8f13d7ab65b02",
+      "svg": "Art/BreachAssets/SVG/flask-conical.svg",
+      "master": "Art/BreachAssets/Mestres/flask-conical.png",
+      "unreal": "BreachVisuals/Icons/flask-conical.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "footprints": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/footprints.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "cf4d13bfa1b5977e8b8ab9eae7449633b70cde862eedcaabbb469f0db36f5751",
+      "svg": "Art/BreachAssets/SVG/footprints.svg",
+      "master": "Art/BreachAssets/Mestres/footprints.png",
+      "unreal": "BreachVisuals/Icons/footprints.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "fuel": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/fuel.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "aaa35c629a2222312f2e3779bd2b9fcd864fd938acaf32fde4804fbb9e14ffc8",
+      "svg": "Art/BreachAssets/SVG/fuel.svg",
+      "master": "Art/BreachAssets/Mestres/fuel.png",
+      "unreal": "BreachVisuals/Icons/fuel.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "grip": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/grip.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "f28006de38b7a8c290a8edc2cac865ac4999aee081ff18449067724d7fd01f29",
+      "svg": "Art/BreachAssets/SVG/grip.svg",
+      "master": "Art/BreachAssets/Mestres/grip.png",
+      "unreal": "BreachVisuals/Icons/grip.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "hand": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/hand.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "36a5dc725b37be711cd96622644d79b125363c1cc1ecff59427f9c84ebef8dd0",
+      "svg": "Art/BreachAssets/SVG/hand.svg",
+      "master": "Art/BreachAssets/Mestres/hand.png",
+      "unreal": "BreachVisuals/Icons/hand.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "hard-hat": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/hard-hat.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "9c2b037c5599d3f61ae9c8ff7389e61c7ec2bd26e122bbc9626973afb9ca704f",
+      "svg": "Art/BreachAssets/SVG/hard-hat.svg",
+      "master": "Art/BreachAssets/Mestres/hard-hat.png",
+      "unreal": "BreachVisuals/Icons/hard-hat.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "heart": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/heart.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "d83c68876c08312c67bb9624f8d4ddf0ce520e11cc42045f3fde6ff651f10c8d",
+      "svg": "Art/BreachAssets/SVG/heart.svg",
+      "master": "Art/BreachAssets/Mestres/heart.png",
+      "unreal": "BreachVisuals/Icons/heart.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "heart-pulse": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/heart-pulse.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "8790c0b592e05b858fc98b17f8f8373685851e65da44c1cec43110660f10a8f2",
+      "svg": "Art/BreachAssets/SVG/heart-pulse.svg",
+      "master": "Art/BreachAssets/Mestres/heart-pulse.png",
+      "unreal": "BreachVisuals/Icons/heart-pulse.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "hourglass": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/hourglass.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "a3ce639cb27e568f6b52b39e917031770d0d99164f501b6ed076b2344f39f9fc",
+      "svg": "Art/BreachAssets/SVG/hourglass.svg",
+      "master": "Art/BreachAssets/Mestres/hourglass.png",
+      "unreal": "BreachVisuals/Icons/hourglass.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "key-round": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/key-round.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "f5ce1512a31807a0e41d88beb6f624fbbc2c86e712189d40b7c4863c7f19a82b",
+      "svg": "Art/BreachAssets/SVG/key-round.svg",
+      "master": "Art/BreachAssets/Mestres/key-round.png",
+      "unreal": "BreachVisuals/Icons/key-round.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "lock": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/lock.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "9e1a7b90459b243c6a85c095856cfa5a36e3a27034db08a71352432f246f3761",
+      "svg": "Art/BreachAssets/SVG/lock.svg",
+      "master": "Art/BreachAssets/Mestres/lock.png",
+      "unreal": "BreachVisuals/Icons/lock.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "lock-open": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/lock-open.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "e821a6972f7597cbd6748e14f94332a6b1f9b910c432291950f784091f2ed308",
+      "svg": "Art/BreachAssets/SVG/lock-open.svg",
+      "master": "Art/BreachAssets/Mestres/lock-open.png",
+      "unreal": "BreachVisuals/Icons/lock-open.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "log-out": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/log-out.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "b4c9e92fcf49c8799733dda328471428f031f67c94ef68c338a7572e238fa1c1",
+      "svg": "Art/BreachAssets/SVG/log-out.svg",
+      "master": "Art/BreachAssets/Mestres/log-out.png",
+      "unreal": "BreachVisuals/Icons/log-out.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "magazine": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "bf971f793b7d239b174dd59d5aa8f25eb2e66cac3534987d053e0a923bb681c8",
+      "svg": "Art/BreachAssets/SVG/magazine.svg",
+      "master": "Art/BreachAssets/Mestres/magazine.png",
+      "unreal": "BreachVisuals/Icons/magazine.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "medkit": {
+      "author": "sbed",
+      "license": "CC-BY-3.0",
+      "url": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/sbed/health-increase.svg",
+      "version": "82d948812bfe3f269ef8f731dcdb07b08160edc4",
+      "sha256": "5500c14892b5a9045c1388516b22f7ff1898248e75317411e4884c03c9832019",
+      "svg": "Art/BreachAssets/SVG/medkit.svg",
+      "master": "Art/BreachAssets/Mestres/medkit.png",
+      "unreal": "BreachVisuals/Icons/medkit.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "mic": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/mic.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "ce85460648ad3e6aeb2607d10955a97e3a44d3f10608fe21ee8400cad6909d53",
+      "svg": "Art/BreachAssets/SVG/mic.svg",
+      "master": "Art/BreachAssets/Mestres/mic.png",
+      "unreal": "BreachVisuals/Icons/mic.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "mic-off": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/mic-off.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "0b2a8f86a0749546ee48d2bea8a3dd1e5b6245cafb2fe5dca9832a773a2cc5de",
+      "svg": "Art/BreachAssets/SVG/mic-off.svg",
+      "master": "Art/BreachAssets/Mestres/mic-off.png",
+      "unreal": "BreachVisuals/Icons/mic-off.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "move-up-right": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/move-up-right.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "ce40162a7e52d04686fd7fd1ec8d8b08afe39ec9b4cc8bb217a2f4e1ad5a23b7",
+      "svg": "Art/BreachAssets/SVG/move-up-right.svg",
+      "master": "Art/BreachAssets/Mestres/move-up-right.png",
+      "unreal": "BreachVisuals/Icons/move-up-right.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "navigation": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/navigation.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "b689cd245d532036cd34c41b438f4ee98414ecb8bd92136b5112d1f6fce2eb69",
+      "svg": "Art/BreachAssets/SVG/navigation.svg",
+      "master": "Art/BreachAssets/Mestres/navigation.png",
+      "unreal": "BreachVisuals/Icons/navigation.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "necklace": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "93d52ea5013925bfb22d8cafa05733c81a93f1b1cdce00798f6455712051fbca",
+      "svg": "Art/BreachAssets/SVG/necklace.svg",
+      "master": "Art/BreachAssets/Mestres/necklace.png",
+      "unreal": "BreachVisuals/Icons/necklace.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "orbit": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/orbit.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "354623db644bb75f7dc8e441827fc4a4a42e0c1c5d6a4a1f7b29a0f7ba01f892",
+      "svg": "Art/BreachAssets/SVG/orbit.svg",
+      "master": "Art/BreachAssets/Mestres/orbit.png",
+      "unreal": "BreachVisuals/Icons/orbit.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "package": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/package.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "4e50b1a4a219374ca9ccacad0dcdbab327d2d9256962ad02055b3da15b514e1c",
+      "svg": "Art/BreachAssets/SVG/package.svg",
+      "master": "Art/BreachAssets/Mestres/package.png",
+      "unreal": "BreachVisuals/Icons/package.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "plus": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/plus.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "b61575afc41ba1e64f1461519151bdfe2501a687d66e061eb367934edae237bd",
+      "svg": "Art/BreachAssets/SVG/plus.svg",
+      "master": "Art/BreachAssets/Mestres/plus.png",
+      "unreal": "BreachVisuals/Icons/plus.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "radar": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/radar.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "f2b8a1cc05e2b4ded3b66f0463d239564a250297a8b6cbafafbf2ae52a37be09",
+      "svg": "Art/BreachAssets/SVG/radar.svg",
+      "master": "Art/BreachAssets/Mestres/radar.png",
+      "unreal": "BreachVisuals/Icons/radar.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "radio": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/radio.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "a8d01388ca2eb410c39e9ea6bccf5901ffdf4b3078405f8d36eff00ef80937c7",
+      "svg": "Art/BreachAssets/SVG/radio.svg",
+      "master": "Art/BreachAssets/Mestres/radio.png",
+      "unreal": "BreachVisuals/Icons/radio.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "rotate-ccw": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/rotate-ccw.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "16227d8c8ca6181035387c1a6dfb31d50902236ae46fbc17f1f9aec49b266057",
+      "svg": "Art/BreachAssets/SVG/rotate-ccw.svg",
+      "master": "Art/BreachAssets/Mestres/rotate-ccw.png",
+      "unreal": "BreachVisuals/Icons/rotate-ccw.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "rotate-cw": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/rotate-cw.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "9df153d177f62fd6efca814d619e7313088bf06987ab4c3e5bc31b9b80bb805d",
+      "svg": "Art/BreachAssets/SVG/rotate-cw.svg",
+      "master": "Art/BreachAssets/Mestres/rotate-cw.png",
+      "unreal": "BreachVisuals/Icons/rotate-cw.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "scan": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/scan.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "10f15a6731f86529a6f135e29a3300443c10479514f9c01f0a9bfafada146926",
+      "svg": "Art/BreachAssets/SVG/scan.svg",
+      "master": "Art/BreachAssets/Mestres/scan.png",
+      "unreal": "BreachVisuals/Icons/scan.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "scan-line": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/scan-line.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "fc56a3a464962cc840cafc9597fd60cb6a48c70874d97cab2cc024142cd8071d",
+      "svg": "Art/BreachAssets/SVG/scan-line.svg",
+      "master": "Art/BreachAssets/Mestres/scan-line.png",
+      "unreal": "BreachVisuals/Icons/scan-line.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "search": {
+      "author": "lorc",
+      "license": "CC-BY-3.0",
+      "url": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/magnifying-glass.svg",
+      "version": "82d948812bfe3f269ef8f731dcdb07b08160edc4",
+      "sha256": "089f628ebb75669198850f8a5caacb648f557e6844652709abcbd709f1f03037",
+      "svg": "Art/BreachAssets/SVG/search.svg",
+      "master": "Art/BreachAssets/Mestres/search.png",
+      "unreal": "BreachVisuals/Icons/search.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "server": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/server.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "df5acd42739e96bb7f870d9351fe44364ae7c05abc9872c9500c3faa81705936",
+      "svg": "Art/BreachAssets/SVG/server.svg",
+      "master": "Art/BreachAssets/Mestres/server.png",
+      "unreal": "BreachVisuals/Icons/server.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "shells": {
+      "author": "BREACH",
+      "license": "Original do projeto",
+      "url": null,
+      "version": null,
+      "sha256": "1a75ca4d9a300ac9811130893c744ccb56b9e4dcf858527795be159e6aab6f64",
+      "svg": "Art/BreachAssets/SVG/shells.svg",
+      "master": "Art/BreachAssets/Mestres/shells.png",
+      "unreal": "BreachVisuals/Icons/shells.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "shield": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/shield.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "2eb59e07430202b046493532c02855138c2cafad9267190f1f4286dc1cc2042e",
+      "svg": "Art/BreachAssets/SVG/shield.svg",
+      "master": "Art/BreachAssets/Mestres/shield.png",
+      "unreal": "BreachVisuals/Icons/shield.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "shield-check": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/shield-check.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "6a41017f880aa71e7e880ba841f786d4c4ac6ba91629d6659cafeae8438cd5d4",
+      "svg": "Art/BreachAssets/SVG/shield-check.svg",
+      "master": "Art/BreachAssets/Mestres/shield-check.png",
+      "unreal": "BreachVisuals/Icons/shield-check.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "shield-minus": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/shield-minus.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "b71e3c252d5995938818ee942ca617cb4fc7199cfe9651d4f70d03d81d699c3e",
+      "svg": "Art/BreachAssets/SVG/shield-minus.svg",
+      "master": "Art/BreachAssets/Mestres/shield-minus.png",
+      "unreal": "BreachVisuals/Icons/shield-minus.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "shield-off": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/shield-off.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "53e7419c68599f0d7a270a88765c321757fe7dadcaee920b3e26c63865ad867a",
+      "svg": "Art/BreachAssets/SVG/shield-off.svg",
+      "master": "Art/BreachAssets/Mestres/shield-off.png",
+      "unreal": "BreachVisuals/Icons/shield-off.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "skull": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/skull.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "e280db685160bc1e9619bc39f20fa41c6398208ca1f32949b6ca93e3aac157a3",
+      "svg": "Art/BreachAssets/SVG/skull.svg",
+      "master": "Art/BreachAssets/Mestres/skull.png",
+      "unreal": "BreachVisuals/Icons/skull.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "snowflake": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/snowflake.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "9852f872a8885984e9fe90921ea69c1643cce7c83ec8e4fad54d9f3c0cc03270",
+      "svg": "Art/BreachAssets/SVG/snowflake.svg",
+      "master": "Art/BreachAssets/Mestres/snowflake.png",
+      "unreal": "BreachVisuals/Icons/snowflake.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "sparkles": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/sparkles.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "e5f2a7ab4669cb7c77c750831f8de563e6d5dfb7865094f459906747bc85eab3",
+      "svg": "Art/BreachAssets/SVG/sparkles.svg",
+      "master": "Art/BreachAssets/Mestres/sparkles.png",
+      "unreal": "BreachVisuals/Icons/sparkles.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "target": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/target.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "5d2fa42e1bbe274e1bd233e7fbe46a65764f5ca28a14ec737caed85f7125801b",
+      "svg": "Art/BreachAssets/SVG/target.svg",
+      "master": "Art/BreachAssets/Mestres/target.png",
+      "unreal": "BreachVisuals/Icons/target.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "timer": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/timer.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "a54fd3335032254a30977d5954c91ec7641f2dcd1c660eda6a58600e5f467cab",
+      "svg": "Art/BreachAssets/SVG/timer.svg",
+      "master": "Art/BreachAssets/Mestres/timer.png",
+      "unreal": "BreachVisuals/Icons/timer.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "trending-up": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/trending-up.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "0f184c901413e904aca0250881e6adb1fe3b2c50b5aea8ba88cfcef8399c4e97",
+      "svg": "Art/BreachAssets/SVG/trending-up.svg",
+      "master": "Art/BreachAssets/Mestres/trending-up.png",
+      "unreal": "BreachVisuals/Icons/trending-up.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "users": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/users.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "76ec2fecf367fd4d2e8d2081aa769ddce69d603afec913219b8d3b18c4bc89a7",
+      "svg": "Art/BreachAssets/SVG/users.svg",
+      "master": "Art/BreachAssets/Mestres/users.png",
+      "unreal": "BreachVisuals/Icons/users.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "vest": {
+      "author": "skoll",
+      "license": "CC-BY-3.0",
+      "url": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/skoll/kevlar-vest.svg",
+      "version": "82d948812bfe3f269ef8f731dcdb07b08160edc4",
+      "sha256": "aaaf61e83ea2a2454799c7321cc051cb6020c75bd78b5ceff396ea89078b09f7",
+      "svg": "Art/BreachAssets/SVG/vest.svg",
+      "master": "Art/BreachAssets/Mestres/vest.png",
+      "unreal": "BreachVisuals/Icons/vest.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "wifi-low": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/wifi-low.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "dfd5b3742021a59296286874a9e44ba8fb82e5e04a8fd37fe6d549b9408809a8",
+      "svg": "Art/BreachAssets/SVG/wifi-low.svg",
+      "master": "Art/BreachAssets/Mestres/wifi-low.png",
+      "unreal": "BreachVisuals/Icons/wifi-low.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "wifi-off": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/wifi-off.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "1e4e06a8e68733e3fc3951206720368312979d304dbfb8da06f0e911ac3a3552",
+      "svg": "Art/BreachAssets/SVG/wifi-off.svg",
+      "master": "Art/BreachAssets/Mestres/wifi-off.png",
+      "unreal": "BreachVisuals/Icons/wifi-off.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "zap": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/zap.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "f66bd95c29c026903168ce22899d5f8d7569b13f38d3cde46d19cb813adf6b57",
+      "svg": "Art/BreachAssets/SVG/zap.svg",
+      "master": "Art/BreachAssets/Mestres/zap.png",
+      "unreal": "BreachVisuals/Icons/zap.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    },
+    "zap-off": {
+      "author": "Lucide Contributors",
+      "license": "ISC / aviso Feather MIT",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/4af018d9c1fca83157ecc79ecc74da629bce4071/icons/zap-off.svg",
+      "version": "4af018d9c1fca83157ecc79ecc74da629bce4071",
+      "sha256": "fcfa7ace66b8ae271601851bfc7faaa7bd17b3ea34f28311ad1de7d6cef20ba3",
+      "svg": "Art/BreachAssets/SVG/zap-off.svg",
+      "master": "Art/BreachAssets/Mestres/zap-off.png",
+      "unreal": "BreachVisuals/Icons/zap-off.png",
+      "modifications": "Branco, margem 32 px e PNG RGBA"
+    }
+  },
+  "models": [
+    {
+      "id": "P01",
+      "name": "Warden",
+      "selection": "A Compact Polymer Pistol",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_P01.SM_P01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "P02",
+      "name": "Hammer",
+      "selection": "B Handcannon",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_P02.SM_P02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "P03",
+      "name": "Gemini X2",
+      "selection": "A Duas compactas espelhadas",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_P03.SM_P03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "SM01",
+      "name": "Viper",
+      "selection": "B UMP ou A Compact SMG",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms",
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango",
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SM01.SM_SM01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "SM02",
+      "name": "Vector",
+      "selection": "B Vektor",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/Weapons/Vector/SM_BreachVector.SM_BreachVector",
+      "status": "existente",
+      "reason": "Vector personalizada preservada por decisão de arte"
+    },
+    {
+      "id": "SM03",
+      "name": "Phantom",
+      "selection": "B UMP personalizada",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SM03.SM_SM03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "SM04",
+      "name": "Jackal",
+      "selection": "A Drum-Magazine SMG",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SM04.SM_SM04",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "AR01",
+      "name": "Vanguard",
+      "selection": "B M4 ou A Tactical Carbine",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms",
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango",
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_AR01.SM_AR01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "AR02",
+      "name": "Bastion",
+      "selection": "B AK",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_AR02.SM_AR02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "AR03",
+      "name": "Falcon",
+      "selection": "B Semi-Auto Rifle",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_AR03.SM_AR03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "AR04",
+      "name": "Cyclone",
+      "selection": "B AUG ou A Bullpup Rifle",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms",
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango",
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_AR04.SM_AR04",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "AR05",
+      "name": "Predator",
+      "selection": "A Rifle com volume inferior ampliado",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_AR05.SM_AR05",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "SG01",
+      "name": "Bulldog",
+      "selection": "B Stubby Pump",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SG01.SM_SG01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "SG02",
+      "name": "Crusher",
+      "selection": "A Pump-Action Shotgun",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SG02.SM_SG02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "SG03",
+      "name": "Rampage",
+      "selection": "A Espingarda alongada personalizada",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SG03.SM_SG03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "SR01",
+      "name": "Spectre",
+      "selection": "A Bolt-Action Sniper",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SR01.SM_SR01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "SR02",
+      "name": "Titan",
+      "selection": "A Sniper pesada",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SR02.SM_SR02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "SR03",
+      "name": "Ghost",
+      "selection": "B Rifle semiautomático personalizado",
+      "sourceUrls": [
+        "https://chilly-durango.itch.io/low-poly-firearms"
+      ],
+      "sourceAuthors": [
+        "Chilly Durango"
+      ],
+      "license": "CC0-1.0",
+      "version": "f12a0cbdb38568908d9dba3ed4529de6257d6ba2739026fc16de15195533e93f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_SR03.SM_SR03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Chilly Durango",
+      "source": "https://chilly-durango.itch.io/low-poly-firearms"
+    },
+    {
+      "id": "MG01",
+      "name": "Sentinel",
+      "selection": "A Belt-Fed LMG",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_MG01.SM_MG01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "MG02",
+      "name": "Guardian",
+      "selection": "A LMG pesada",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_MG02.SM_MG02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "MG03",
+      "name": "Avalanche",
+      "selection": "A LMG com carenagem ampliada",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_MG03.SM_MG03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "HW01",
+      "name": "Hellstorm",
+      "selection": "A Handheld Minigun",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_HW01.SM_HW01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "HW02",
+      "name": "Inferno",
+      "selection": "A Handheld Flamethrower",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_HW02.SM_HW02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "HW03",
+      "name": "Havoc",
+      "selection": "A Revolving Grenade Launcher",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_HW03.SM_HW03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "HW04",
+      "name": "Obliterator",
+      "selection": "[Sci-Fi Turret Cannon V2](https://sketchfab.com/3d-models/sci-fi-turret-cannon-v2-db1464b082ea47bf9a304ae91afef976) • componentes visuais",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/sci-fi-turret-cannon-v2-db1464b082ea47bf9a304ae91afef976"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/Ka47/SM_KA47_X.SM_KA47_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "HW05",
+      "name": "Leviathan",
+      "selection": "A Rocket Launcher",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_HW05.SM_HW05",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "HW06",
+      "name": "Shredder",
+      "selection": "[Saiga-12](https://sketchfab.com/3d-models/saiga-12-1707ff7a999240568d13bfdf1252f3a9) ou [Gerafy](https://sketchfab.com/3d-models/semi-auto-shotgun-ak-12-low-poly-3c9f682e779e49c48e62bc9a92c6a168)",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/saiga-12-1707ff7a999240568d13bfdf1252f3a9",
+        "https://sketchfab.com/3d-models/semi-auto-shotgun-ak-12-low-poly-3c9f682e779e49c48e62bc9a92c6a168"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/Ka47/SM_KA47_X.SM_KA47_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "ML01",
+      "name": "Fang",
+      "selection": "C Knife",
+      "sourceUrls": [
+        "https://drxwat.itch.io/melee-weapon-pack"
+      ],
+      "sourceAuthors": [
+        "Frontend Pashtet"
+      ],
+      "license": "CC0-1.0",
+      "version": "7c99dca247d1f92f855a444b02d6c9e6119888a762daa491569de2e12d60b67c",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_ML01.SM_ML01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Frontend Pashtet",
+      "source": "https://drxwat.itch.io/melee-weapon-pack"
+    },
+    {
+      "id": "ML02",
+      "name": "Cleaver",
+      "selection": "[Machete • CreativeTrio](https://poly.pizza/l/8EOTGSvsya/credits)",
+      "sourceUrls": [
+        "https://poly.pizza/l/8EOTGSvsya/credits"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/M9_Knife/SM_M9_Knife_X.SM_M9_Knife_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "ML03",
+      "name": "Breaker",
+      "selection": "[Sledgehammer](https://grab3d.com/models/tools/sledgehammer/)",
+      "sourceUrls": [
+        "https://grab3d.com/models/tools/sledgehammer/"
+      ],
+      "sourceAuthors": [],
+      "license": "CC0-1.0",
+      "version": "0e4a5dd0d065394879861af07c6b24f5ed509a539c3c0ef1e27fe14ad422f59b",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_ML03.SM_ML03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/tools/sledgehammer/"
+    },
+    {
+      "id": "ML04",
+      "name": "Talon",
+      "selection": "C Axe",
+      "sourceUrls": [
+        "https://drxwat.itch.io/melee-weapon-pack"
+      ],
+      "sourceAuthors": [
+        "Frontend Pashtet"
+      ],
+      "license": "CC0-1.0",
+      "version": "7c99dca247d1f92f855a444b02d6c9e6119888a762daa491569de2e12d60b67c",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_ML04.SM_ML04",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Frontend Pashtet",
+      "source": "https://drxwat.itch.io/melee-weapon-pack"
+    },
+    {
+      "id": "ML05",
+      "name": "Ripper",
+      "selection": "[Animated Chainsaw](https://sketchfab.com/3d-models/chainsaw-8d1c55a879b046ba940414f5ee57f401)",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/chainsaw-8d1c55a879b046ba940414f5ee57f401"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/M9_Knife/SM_M9_Knife_X.SM_M9_Knife_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "ML06",
+      "name": "Executioner",
+      "selection": "Espada original com componentes da Ripper ML05",
+      "sourceUrls": [],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/M9_Knife/SM_M9_Knife_X.SM_M9_Knife_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "ML07",
+      "name": "Ravager",
+      "selection": "[Circular Saw](https://grab3d.com/models/tools/circular-saw/)",
+      "sourceUrls": [
+        "https://grab3d.com/models/tools/circular-saw/"
+      ],
+      "sourceAuthors": [],
+      "license": "CC0-1.0",
+      "version": "b8ccad30628b463504f4146594f0a254ca63243681c32e46659727852b58b430",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_ML07.SM_ML07",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/tools/circular-saw/"
+    },
+    {
+      "id": "ML08",
+      "name": "Volt Gauntlet",
+      "selection": "[SciFi Hand Glove](https://sketchfab.com/3d-models/scifi-hand-glove-1e6d35d2e287449d866cacc00e3c30a1)",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/scifi-hand-glove-1e6d35d2e287449d866cacc00e3c30a1"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/M9_Knife/SM_M9_Knife_X.SM_M9_Knife_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "ML09",
+      "name": "Revenant",
+      "selection": "[Neo-Arc Blade](https://sketchfab.com/3d-models/neo-arc-blade-sci-fi-energy-sword-54e0845b1054497698093a72110ba73e)",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/neo-arc-blade-sci-fi-energy-sword-54e0845b1054497698093a72110ba73e"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/M9_Knife/SM_M9_Knife_X.SM_M9_Knife_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "ML10",
+      "name": "Titan Cutter",
+      "selection": "[Bolt Cutter](https://grab3d.com/models/tools/bolt-cutter/)",
+      "sourceUrls": [
+        "https://grab3d.com/models/tools/bolt-cutter/"
+      ],
+      "sourceAuthors": [],
+      "license": "CC0-1.0",
+      "version": "b798b54db8ee9c02e4a48adee20c9f310c27732a47155d42b2e643acc4d3d7d8",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_ML10.SM_ML10",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/tools/bolt-cutter/"
+    },
+    {
+      "id": "EX01",
+      "name": "Arc",
+      "selection": "A Sci-Fi Blaster",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX01.SM_EX01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "EX02",
+      "name": "Pulsar",
+      "selection": "A Plasma Rifle",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX02.SM_EX02",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "EX03",
+      "name": "Rail",
+      "selection": "A Railgun Sniper",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX03.SM_EX03",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "EX04",
+      "name": "Frost",
+      "selection": "Emissor térmico redesenhado a partir da Inferno",
+      "sourceUrls": [],
+      "sourceAuthors": [],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX04.SM_EX04",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "EX05",
+      "name": "Singularity",
+      "selection": "Criação própria com [Spaceship Engine Core](https://grab3d.com/models/sci-fi/spaceship-engine-core/) apenas como referência do núcleo violeta",
+      "sourceUrls": [
+        "https://grab3d.com/models/sci-fi/spaceship-engine-core/"
+      ],
+      "sourceAuthors": [],
+      "license": "Asset local preexistente; distribuição não reavaliada",
+      "version": null,
+      "modifications": [],
+      "unreal": "/Game/FPS_Weapon_Bundle/Weapons/Meshes/KA_Val/SM_KA_Val_X.SM_KA_Val_X",
+      "status": "provisorio",
+      "reason": "Fonte congelada sem download ou licença confirmada; malha local preservada"
+    },
+    {
+      "id": "EX06",
+      "name": "Annihilator",
+      "selection": "A Railgun modificada",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX06.SM_EX06",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "EX07",
+      "name": "Disruptor",
+      "selection": "A Retro Ray Gun redesenhada",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX07.SM_EX07",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "EX08",
+      "name": "Corrosion",
+      "selection": "A Flamethrower redesenhado",
+      "sourceUrls": [
+        "https://polyyai.itch.io/3d-low-poly-guns-pack"
+      ],
+      "sourceAuthors": [
+        "Polyy.AI"
+      ],
+      "license": "CC0-1.0",
+      "version": "fa733afd61cc2136ffa28c6d50cf6241fc2762ac2668455d307fceac748bda8e",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação",
+        "Adaptação proporcional por ID"
+      ],
+      "unreal": "/Game/Breach/Weapons/SM_EX08.SM_EX08",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Polyy.AI",
+      "source": "https://polyyai.itch.io/3d-low-poly-guns-pack"
+    },
+    {
+      "id": "ITM-01",
+      "name": "Medicamento",
+      "sourceUrls": [
+        "https://grab3d.com/models/props/first-aid-kit/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "8141cf934dc7a47199c01a61eb4e70190b0bf3869b99356dd0813bad71875aed",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_01.SM_ITM_01",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/props/first-aid-kit/"
+    },
+    {
+      "id": "ITM-02",
+      "name": "Munição leve",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/game-ammo-box-low-poly-346a00ffa12b419488d34f8263e3d55d"
+      ],
+      "indicatedLicense": "malekabdeltwab · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_02.SM_ITM_02",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-03",
+      "name": "Munição média",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/556x45mm-ammo-box-dbd8e5f4d4554e85a42083ca78d4c586"
+      ],
+      "indicatedLicense": "Poly-Arms · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_03.SM_ITM_03",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-04",
+      "name": "Munição pesada",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/ammo-crate-wood-ammunition-box-8f10a3a580644eb5b8e8cab6ac2627a9"
+      ],
+      "indicatedLicense": "MyxerMan · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_04.SM_ITM_04",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-05",
+      "name": "Cartuchos",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/shotgun-shells-box-low-poly-bd899a18185642babe23190e972cbec5"
+      ],
+      "indicatedLicense": "lalit · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_05.SM_ITM_05",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-06",
+      "name": "Munição explosiva",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/soviet-weapons-ammo-crate-box-animated-low-poly-e8566467ba3f4dffb686a669add07b3f"
+      ],
+      "indicatedLicense": "lil_bentley · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_06.SM_ITM_06",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-07",
+      "name": "Combustível",
+      "sourceUrls": [
+        "https://grab3d.com/models/props/jerry-can/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "68b0f019d3e79af7230edadfe912a837dc238100fbbd0ebd965da8f5e30edc95",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_07.SM_ITM_07",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/props/jerry-can/"
+    },
+    {
+      "id": "ITM-08",
+      "name": "Célula de energia",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/sci-fi-battery-0f239c137e2f4af9ba7e3efed603b671"
+      ],
+      "indicatedLicense": "jorgenix · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_08.SM_ITM_08",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-09",
+      "name": "Suprimento de XP",
+      "sourceUrls": [
+        "https://grab3d.com/models/electronics/cpu/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "2ae66c058d5b01fa09c823f42d486962cde35e85d923d06ac7c05e892579cebe",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_09.SM_ITM_09",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/electronics/cpu/"
+    },
+    {
+      "id": "ITM-10",
+      "name": "Colete",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/tactical-plate-carrier-vest-game-ready-3b51e6329dbb4b0aa14e43f12eb6c42a"
+      ],
+      "indicatedLicense": "Exactly · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_10.SM_ITM_10",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-11",
+      "name": "Capacete",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/military-helmet-7b344fdb2ce846539cb420fe4d37fc13"
+      ],
+      "indicatedLicense": "ED BOX · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_11.SM_ITM_11",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-12",
+      "name": "Mira",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/generic-red-dot-scope-rifle-attachment-lowpoly-8bf2794c30d04fa0aed1e3df92cd8a9e"
+      ],
+      "indicatedLicense": "valterjherson1 · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_12.SM_ITM_12",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-13",
+      "name": "Lanterna adicional",
+      "sourceUrls": [
+        "https://grab3d.com/models/tools/flashlight/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "46aae50dc8644ca7a5b5b61c272a46c53f8a5e54b603732db86a8a32a22631d7",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_13.SM_ITM_13",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/tools/flashlight/"
+    },
+    {
+      "id": "ITM-14",
+      "name": "Empunhadura",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/low-poly-ak-grips-044c2b403fc341738b5af9f3b90fefc9"
+      ],
+      "indicatedLicense": "notcplkerry · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_14.SM_ITM_14",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-15",
+      "name": "Supressor",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/tgp-v-2-shelest-suppressorsilencer-lowpoly-1b8252e497b74872a552f04c881ab69a"
+      ],
+      "indicatedLicense": "valterjherson1 · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_15.SM_ITM_15",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-16",
+      "name": "Carregador alternativo",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/low-poly-ar-15-magazines-72b06590aa4b4b6ab324dc7e0c11b884"
+      ],
+      "indicatedLicense": "notcplkerry · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_16.SM_ITM_16",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-17",
+      "name": "Torreta defensiva",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/sci-fi-turret-fe59a306020d4492b50eea6ec47226a3"
+      ],
+      "indicatedLicense": "JonasDelnaye · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_17.SM_ITM_17",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-18",
+      "name": "Robô auxiliar",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/sci-fi-drone-77969a8fb137424ba332c21d7d220196"
+      ],
+      "indicatedLicense": "Uthowaipru Chowdhury · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_18.SM_ITM_18",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-19",
+      "name": "Detector de movimento",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/technical-sci-fi-scanner-fd7c2b37407f4d98aba7f72a63fc1ee0"
+      ],
+      "indicatedLicense": "igor.tesV · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_19.SM_ITM_19",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-20",
+      "name": "Dispositivo de distração",
+      "sourceUrls": [
+        "https://grab3d.com/models/electronics/walkie-talkie/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "e35f83289d41872e37fc93eb3554b18da1b0b773bc043d3e5b91df84ecd9e76a",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_20.SM_ITM_20",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/electronics/walkie-talkie/"
+    },
+    {
+      "id": "ITM-21",
+      "name": "Suporte de defesa consumível",
+      "sourceUrls": [
+        "https://grab3d.com/models/city/construction-barrier/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "ea1f4ada78622c7a76949d2293c9dbcb3e02e7cbb96a1d7e819d64a8c552d755",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_21.SM_ITM_21",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/city/construction-barrier/"
+    },
+    {
+      "id": "ITM-22",
+      "name": "Cartão de acesso",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/key-card-559d847c11e74dcca5e569b2bbba33e6"
+      ],
+      "indicatedLicense": "NinJOke · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_22.SM_ITM_22",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "author": "BREACH"
+    },
+    {
+      "id": "ITM-23",
+      "name": "Ferramenta de acesso",
+      "sourceUrls": [
+        "https://grab3d.com/models/electronics/multimeter/"
+      ],
+      "indicatedLicense": "Grab3D · CC0",
+      "license": "CC0-1.0",
+      "version": "359f483d9b792fa4ca43805ba4c542679e99f62ff267d995a7150896c7af0d8f",
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_23.SM_ITM_23",
+      "status": "integrado_sem_teste",
+      "reason": null,
+      "author": "Grab3D",
+      "source": "https://grab3d.com/models/electronics/multimeter/"
+    },
+    {
+      "id": "ITM-24",
+      "name": "Cordão da Sorte",
+      "sourceUrls": [
+        "https://sketchfab.com/3d-models/gold-necklace-chain-8bb2ebea4fbd4a3a9b21cba9f5d5fdc8",
+        "https://sketchfab.com/3d-models/four-leaf-clover-026a8def069842c5be5749675afe53b6"
+      ],
+      "indicatedLicense": "Mckai · CC BY",
+      "license": "Original do projeto",
+      "version": null,
+      "modifications": [
+        "Pivô central",
+        "Escala métrica",
+        "Normalização de orientação"
+      ],
+      "unreal": "/Game/Breach/Items/SM_ITM_24.SM_ITM_24",
+      "status": "provisorio",
+      "reason": "Modelo original provisório. O candidato externo ainda está pendente.",
+      "labels": {
+        "pt-BR": "Cordão da Sorte",
+        "en": "Lucky Necklace"
+      },
+      "descriptions": {
+        "pt-BR": "Pesquise dois itens de uma vez.",
+        "en": "Search for two items at once."
+      },
+      "author": "BREACH"
+    }
+  ]
+}

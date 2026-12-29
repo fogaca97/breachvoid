@@ -1,0 +1,497 @@
+#include "BreachPrototype.h"
+#include "BreachInventoryLayout.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "TimerManager.h"
+
+namespace
+{
+    int32 SlotForWeapon(int32 Index)
+    {
+        const auto* Weapon = BreachMatch::WeaponAt(Index);
+        if (!Weapon || Weapon->bPreviewOnly) { return INDEX_NONE; }
+        if (Weapon->AmmoFamily == BreachMatch::EAmmoFamily::Melee) { return 2; }
+        return Weapon->Id[0] == TEXT('P') ? 1 : 0;
+    }
+}
+
+int32 ABreachPlayer::GetAmmoReserve(EBreachItemKind Kind) const
+{
+    const int32 Index = static_cast<int32>(BreachItems::CanonicalAmmo(Kind));
+    return AmmoReserves.IsValidIndex(Index) ? AmmoReserves[Index] : 0;
+}
+
+int32 ABreachPlayer::GetAmmoCratePrice() const
+{
+    const auto* State = GetWorld()->GetGameState<ABreachGameState>();
+    const auto* Progress = GetPlayerState<ABreachRunPlayerState>();
+    const EBreachItemKind Kind = GetAmmoKind();
+    if (!State || !Progress || Kind == EBreachItemKind::Empty || DevWeaponIndex != EquippedWeaponIndex)
+    {
+        return INDEX_NONE;
+    }
+    return State->DoorPrice == 0 ? 0 : Progress->AmmoPrice(Kind);
+}
+
+int32 ABreachPlayer::GetAmmoCrateRefill() const
+{
+    const auto* Weapon = BreachMatch::WeaponAt(EquippedWeaponIndex);
+    const EBreachItemKind Kind = GetAmmoKind();
+    if (!Weapon || Kind == EBreachItemKind::Empty) { return 0; }
+    return FMath::Max(0, Weapon->Reserve - GetAmmoReserve(Kind)) + FMath::Max(0, Weapon->Capacity - Ammo);
+}
+
+void ABreachPlayer::BuyAmmoAtCrate()
+{
+    if (!HasAuthority() || Health <= 0) { return; }
+    const int32 Price = GetAmmoCratePrice();
+    if (Price == INDEX_NONE)
+    {
+        ClientFeedback(TEXT("Equipe uma arma que use munição."), false);
+        return;
+    }
+    const EBreachItemKind Kind = GetAmmoKind();
+    const auto* Weapon = BreachMatch::WeaponAt(EquippedWeaponIndex);
+    const int32 Amount = GetAmmoCrateRefill();
+    if (!Weapon || Amount <= 0)
+    {
+        ClientFeedback(TEXT("Munição já está cheia."), false);
+        return;
+    }
+    auto* State = GetWorld()->GetGameState<ABreachGameState>();
+    if (!State->SpendCoins(Price))
+    {
+        ClientFeedback(FString::Printf(TEXT("Faltam %d moedas."), Price - State->Coins), false);
+        return;
+    }
+    int32& Reserve = AmmoReserves[static_cast<int32>(Kind)];
+    Reserve = FMath::Max(Reserve, Weapon->Reserve);
+    Ammo = Weapon->Capacity;
+    GetWorldTimerManager().ClearTimer(ReloadTimer);
+    bReloading = false;
+    if (Price > 0) { GetPlayerState<ABreachRunPlayerState>()->RecordAmmoPurchase(Kind); }
+    State->MulticastLootSound(GetActorLocation());
+    ClientFeedback(FString::Printf(TEXT("Munição completa · +%d para %s"), Amount, GetWeaponName()), false);
+}
+
+bool ABreachPlayer::StoreItem(const FBreachItem& Item)
+{
+    if (!HasAuthority() || Health <= 0 || Item.IsEmpty()) { return false; }
+    if (const int32 Amount = BreachItems::AmmoPickupCount(Item.Kind, Item.Charges); Amount > 0)
+    {
+        int32& Reserve = AmmoReserves[static_cast<int32>(BreachItems::CanonicalAmmo(Item.Kind))];
+        if (Reserve == MAX_int32) { return false; }
+        Reserve += FMath::Min(Amount, MAX_int32 - Reserve);
+        return true;
+    }
+    if (Item.Kind == EBreachItemKind::Weapon)
+    {
+        const int32 Slot = SlotForWeapon(Item.Weapon);
+        if (!WeaponSlots.IsValidIndex(Slot)) { return false; }
+        if (WeaponSlots[Slot].IsEmpty())
+        {
+            WeaponSlots[Slot] = Item;
+            if (ActiveWeaponSlot == INDEX_NONE) { EquipWeaponSlot(Slot); }
+            return true;
+        }
+    }
+
+    const int32 EmptySlot = Inventory.IndexOfByPredicate([](const FBreachItem& Entry) { return Entry.IsEmpty(); });
+    if (EmptySlot == INDEX_NONE) { return false; }
+    Inventory[EmptySlot] = Item;
+    Inventory[EmptySlot].bEquipped = false;
+    return true;
+}
+
+bool ABreachPlayer::EquipWeaponSlot(int32 Slot)
+{
+    if (!WeaponSlots.IsValidIndex(Slot) || WeaponSlots[Slot].IsEmpty() ||
+        (bReloading && Slot == ActiveWeaponSlot) ||
+        !ApplyWeaponMesh(WeaponSlots[Slot].Weapon)) { return false; }
+    GetWorldTimerManager().ClearTimer(ReloadTimer);
+    bReloading = false;
+    GetWorldTimerManager().ClearTimer(AutomaticFireTimer);
+    if (WeaponSlots.IsValidIndex(ActiveWeaponSlot) && Slot != ActiveWeaponSlot)
+    {
+        WeaponSlots[ActiveWeaponSlot].LoadedAmmo = Ammo;
+    }
+    if (Slot != ActiveWeaponSlot || EquippedWeaponIndex != WeaponSlots[Slot].Weapon)
+    {
+        EquippedWeaponIndex = WeaponSlots[Slot].Weapon;
+        Ammo = FMath::Clamp(WeaponSlots[Slot].LoadedAmmo, 0, GetMagazineSize());
+    }
+    ActiveWeaponSlot = Slot;
+    bDevArsenalOpen = false;
+    VisualRecoil = 0;
+    return true;
+}
+
+void ABreachPlayer::EquipAnyWeapon()
+{
+    GetWorldTimerManager().ClearTimer(ReloadTimer);
+    bReloading = false;
+    ActiveWeaponSlot = INDEX_NONE;
+    EquippedWeaponIndex = INDEX_NONE;
+    Ammo = 0;
+    bDevArsenalOpen = false;
+    GetWorldTimerManager().ClearTimer(AutomaticFireTimer);
+    for (int32 Slot = 0; Slot < WeaponSlots.Num(); ++Slot)
+    {
+        if (EquipWeaponSlot(Slot)) { return; }
+    }
+    OnEquippedWeapon();
+}
+
+bool ABreachPlayer::HasLuckyNecklace() const
+{
+    return Inventory.ContainsByPredicate([](const FBreachItem& Item)
+    {
+        return Item.Kind == EBreachItemKind::Spotlight && Item.bEquipped;
+    });
+}
+
+void ABreachPlayer::ToggleInventory()
+{
+    if (bInventoryOpen) { CloseInventory(); return; }
+    auto* PC = Cast<APlayerController>(Controller);
+    const auto* State = GetWorld()->GetGameState<ABreachGameState>();
+    if (Health <= 0 || !PC || !State || !State->bMapReady || State->Mission == EBreachMission::Complete) { return; }
+    ReleaseHeldActions();
+    bMapOpen = false;
+    bInventoryOpen = true;
+    InventorySelection = ActiveWeaponSlot == INDEX_NONE ? WeaponSlotCount : ActiveWeaponSlot;
+    FInputModeGameAndUI Mode;
+    Mode.SetHideCursorDuringCapture(false);
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+    PC->SetIgnoreLookInput(true);
+    PC->SetIgnoreMoveInput(true);
+    PC->bShowMouseCursor = true;
+}
+
+void ABreachPlayer::ToggleMap()
+{
+    const auto* State = GetWorld()->GetGameState<ABreachGameState>();
+    if (!State || !State->bMapReady) { return; }
+    if (!bMapOpen)
+    {
+        CloseInventory();
+        ReleaseHeldActions();
+    }
+    bMapOpen = !bMapOpen;
+}
+
+void ABreachPlayer::CloseInventory()
+{
+    if (!bInventoryOpen) { return; }
+    bInventoryOpen = false;
+    DraggedInventorySlot = INDEX_NONE;
+    if (auto* PC = Cast<APlayerController>(Controller))
+    {
+        PC->SetIgnoreLookInput(false);
+        PC->SetIgnoreMoveInput(false);
+        PC->bShowMouseCursor = false;
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+}
+
+FBreachItem* ABreachPlayer::FindInventorySlot(int32 Slot)
+{
+    if (Slot < WeaponSlotCount) { return WeaponSlots.IsValidIndex(Slot) ? &WeaponSlots[Slot] : nullptr; }
+    const int32 Index = Slot - WeaponSlotCount;
+    return Inventory.IsValidIndex(Index) ? &Inventory[Index] : nullptr;
+}
+
+int32 ABreachPlayer::InventorySlotAtCursor() const
+{
+    const auto* PC = Cast<APlayerController>(Controller);
+    float X, Y;
+    int32 Width, Height;
+    if (!PC || !PC->GetMousePosition(X, Y)) { return INDEX_NONE; }
+    PC->GetViewportSize(Width, Height);
+    if (Width <= 0 || Height <= 0) { return INDEX_NONE; }
+    const FBreachInventoryLayout Grid{FVector2D(Width, Height)};
+    const FVector2D Point = FVector2D(X, Y) / Grid.Scale;
+    for (int32 Slot = 0; Slot < WeaponSlotCount + InventoryCapacity; ++Slot)
+    {
+        if (Grid.SlotBounds(Slot).IsInsideOrOn(Point)) { return Slot; }
+    }
+    return INDEX_NONE;
+}
+
+void ABreachPlayer::BeginInventoryDrag()
+{
+    const int32 Slot = InventorySlotAtCursor();
+    if (Slot == INDEX_NONE) { return; }
+    InventorySelection = Slot;
+    if (const FBreachItem* Item = FindInventorySlot(Slot); Item && !Item->IsEmpty())
+    {
+        DraggedInventorySlot = Slot;
+        DraggedInventoryId = Item->Id;
+    }
+}
+
+void ABreachPlayer::ReleaseFireInput()
+{
+    if (!bInventoryOpen) { StopFiring(); return; }
+    const int32 From = DraggedInventorySlot;
+    DraggedInventorySlot = INDEX_NONE;
+    const int32 To = InventorySlotAtCursor();
+    if (const FBreachItem* Target = FindInventorySlot(To); Target && From != INDEX_NONE && From != To)
+    {
+        InventorySelection = To;
+        ServerMoveInventory(From, To, DraggedInventoryId, Target->Id);
+    }
+}
+
+void ABreachPlayer::ServerMoveInventory_Implementation(int32 From, int32 To, FGuid ExpectedFrom, FGuid ExpectedTo)
+{
+    const auto* State = GetWorld()->GetGameState<ABreachGameState>();
+    if (Health <= 0 || !State || !State->bMapReady || State->Mission == EBreachMission::Complete || From == To) { return; }
+    FBreachItem* Source = FindInventorySlot(From);
+    FBreachItem* Target = FindInventorySlot(To);
+    if (!Source || !Target || Source->IsEmpty() || Source->Id != ExpectedFrom || Target->Id != ExpectedTo) { return; }
+    const auto Fits = [](const FBreachItem& Item, int32 Slot)
+    {
+        return Item.IsEmpty() || Slot >= WeaponSlotCount ||
+            (Item.Kind == EBreachItemKind::Weapon && SlotForWeapon(Item.Weapon) == Slot);
+    };
+    if (!Fits(*Source, To) || !Fits(*Target, From))
+    {
+        ClientFeedback(TEXT("Use um espaço compatível com o item."), false);
+        return;
+    }
+    const bool bMovesActive = ActiveWeaponSlot != INDEX_NONE && (From == ActiveWeaponSlot || To == ActiveWeaponSlot);
+    if (bMovesActive)
+    {
+        WeaponSlots[ActiveWeaponSlot].LoadedAmmo = Ammo;
+    }
+    Swap(*Source, *Target);
+    if (bMovesActive && !WeaponSlots[ActiveWeaponSlot].IsEmpty())
+    {
+        const int32 Slot = ActiveWeaponSlot;
+        ActiveWeaponSlot = INDEX_NONE;
+        if (EquipWeaponSlot(Slot)) { return; }
+    }
+    if (bMovesActive || ActiveWeaponSlot == INDEX_NONE) { EquipAnyWeapon(); }
+}
+
+void ABreachPlayer::SelectInventorySlot(FKey Key)
+{
+    if (Health <= 0) { return; }
+    const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six,
+        EKeys::Seven, EKeys::Eight, EKeys::Nine};
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Keys); ++Index)
+    {
+        if (Key != Keys[Index]) { continue; }
+        if (bInventoryOpen) { InventorySelection = Index; }
+        else if (Index < WeaponSlotCount) { ServerUseInventory(Index); }
+        return;
+    }
+}
+
+void ABreachPlayer::UseInventorySelection()
+{
+    if (bInventoryOpen) { ServerUseInventory(InventorySelection); }
+}
+
+void ABreachPlayer::DropInventorySelection()
+{
+    if (bInventoryOpen) { ServerDropInventory(InventorySelection); }
+}
+
+bool ABreachPlayer::GetActiveDecoy(FVector& Location) const
+{
+    if (DecoyExpires <= GetWorld()->GetTimeSeconds()) { return false; }
+    Location = DecoyLocation;
+    return true;
+}
+
+void ABreachPlayer::ServerUseInventory_Implementation(int32 SlotIndex)
+{
+    const ABreachGameState* State = GetWorld()->GetGameState<ABreachGameState>();
+    if (Health <= 0 || !State || !State->bMapReady || State->Mission == EBreachMission::Complete || SlotIndex < 0) { return; }
+    if (SlotIndex < WeaponSlotCount)
+    {
+        if (EquipWeaponSlot(SlotIndex)) { ClientFeedback(FString::Printf(TEXT("%s equipada."), GetWeaponName()), false); }
+        return;
+    }
+    SlotIndex -= WeaponSlotCount;
+    if (!Inventory.IsValidIndex(SlotIndex)) { return; }
+
+    FBreachItem& Selected = Inventory[SlotIndex];
+    switch (Selected.Kind)
+    {
+        case EBreachItemKind::Medical:
+            if (Health >= MaxHealth) { ClientFeedback(TEXT("A vida já está cheia."), false); return; }
+            ++Health;
+            Selected = FBreachItem();
+            ClientFeedback(TEXT("Kit médico usado."), false);
+            break;
+        case EBreachItemKind::XPSupply:
+            if (GrantXP(Selected.Charges)) { Selected = FBreachItem(); }
+            break;
+        case EBreachItemKind::Vest:
+            if (Selected.bEquipped)
+            {
+                Selected.bEquipped = false;
+                ClientFeedback(TEXT("Colete removido."), false);
+            }
+            else
+            {
+                for (FBreachItem& Item : Inventory)
+                {
+                    if (Item.Kind == EBreachItemKind::Vest) { Item.bEquipped = false; }
+                }
+                Selected.bEquipped = true;
+                ClientFeedback(TEXT("Colete equipado."), false);
+            }
+            break;
+        case EBreachItemKind::Spotlight:
+        {
+            const bool bEnable = !Selected.bEquipped;
+            for (FBreachItem& Item : Inventory)
+            {
+                if (Item.Kind == EBreachItemKind::Spotlight) { Item.bEquipped = false; }
+            }
+            Selected.bEquipped = bEnable;
+            ClientFeedback(bEnable ? TEXT("Cordão da Sorte equipado · dois itens por pesquisa.") :
+                TEXT("Cordão da Sorte removido."), false);
+            break;
+        }
+        case EBreachItemKind::Defense:
+            if (DefenseCharges > 0) { ClientFeedback(TEXT("Já existe um suporte de defesa ativo."), false); return; }
+            DefenseCharges = Selected.Charges;
+            Selected = FBreachItem();
+            ClientFeedback(TEXT("Suporte de defesa ativo até o próximo impacto."), false);
+            break;
+        case EBreachItemKind::Detector:
+        {
+            bool bMotion = false;
+            for (TActorIterator<ABreachInfected> Enemy(GetWorld()); Enemy; ++Enemy)
+            {
+                if (FVector::DistSquared(Enemy->GetActorLocation(), GetActorLocation()) <= FMath::Square(800.0) &&
+                    Enemy->GetVelocity().SizeSquared2D() > FMath::Square(20.0))
+                {
+                    bMotion = true;
+                    break;
+                }
+            }
+            if (--Selected.Charges <= 0) { Selected = FBreachItem(); }
+            ClientFeedback(bMotion ? TEXT("Movimento detectado nas proximidades.") :
+                TEXT("Sem movimento detectado nas proximidades."), false);
+            break;
+        }
+        case EBreachItemKind::Decoy:
+            if (DecoyExpires > GetWorld()->GetTimeSeconds())
+            {
+                ClientFeedback(TEXT("Já existe uma distração ativa."), false);
+                return;
+            }
+            DecoyLocation = FindDropLocation(GetViewRotation().Vector().GetSafeNormal2D() * 300);
+            if (!ABreachPickup::Place(*GetWorld(), Selected, DecoyLocation, this, 7.0f)) { return; }
+            DecoyExpires = GetWorld()->GetTimeSeconds() + 7.0;
+            Selected = FBreachItem();
+            ClientFeedback(TEXT("Distração ativa nas proximidades."), false);
+            break;
+        case EBreachItemKind::Turret:
+            if (!ABreachPickup::Place(*GetWorld(), Selected, FindDropLocation(GetActorForwardVector() * 100),
+                this, 15.0f)) { return; }
+            Selected = FBreachItem();
+            ClientFeedback(TEXT("Torreta defensiva implantada."), false);
+            break;
+        case EBreachItemKind::Weapon:
+        {
+            const int32 Slot = SlotForWeapon(Selected.Weapon);
+            if (!WeaponSlots.IsValidIndex(Slot)) { return; }
+            const bool bWasActive = Slot == ActiveWeaponSlot;
+            if (bWasActive) { WeaponSlots[Slot].LoadedAmmo = Ammo; }
+            Swap(Selected, WeaponSlots[Slot]);
+            if (bWasActive) { ActiveWeaponSlot = INDEX_NONE; }
+            if (!EquipWeaponSlot(Slot))
+            {
+                Swap(Selected, WeaponSlots[Slot]);
+                if (bWasActive) { ActiveWeaponSlot = Slot; }
+                return;
+            }
+            ClientFeedback(FString::Printf(TEXT("%s equipada."), GetWeaponName()), false);
+            break;
+        }
+        default: break;
+    }
+}
+
+FVector ABreachPlayer::FindDropLocation(const FVector& Offset) const
+{
+    const FVector Origin = GetActorLocation();
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachDrop), false, this);
+    FHitResult Wall;
+    const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Wall, Origin, Origin + Offset, ECC_WorldStatic, Query);
+    const FVector Spot = bBlocked ? Wall.ImpactPoint + Wall.ImpactNormal * 18 : Origin + Offset;
+    FHitResult Floor;
+    if (GetWorld()->LineTraceSingleByChannel(Floor, Spot, Spot - FVector(0, 0, 220), ECC_WorldStatic, Query))
+    {
+        return Floor.ImpactPoint + FVector(0, 0, 13);
+    }
+    return Spot - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 13);
+}
+
+void ABreachPlayer::ServerDropInventory_Implementation(int32 SlotIndex)
+{
+    const ABreachGameState* State = GetWorld()->GetGameState<ABreachGameState>();
+    if (Health <= 0 || !State || !State->bMapReady || State->Mission == EBreachMission::Complete) { return; }
+    const FVector Location = FindDropLocation(GetActorForwardVector() * 75);
+    if (SlotIndex < 0) { return; }
+    if (SlotIndex < WeaponSlotCount)
+    {
+        if (!WeaponSlots.IsValidIndex(SlotIndex) || (SlotIndex == ActiveWeaponSlot && bReloading)) { return; }
+        FBreachItem Item = WeaponSlots[SlotIndex];
+        if (SlotIndex == ActiveWeaponSlot) { Item.LoadedAmmo = Ammo; }
+        if (!ABreachPickup::Place(*GetWorld(), Item, Location)) { return; }
+        WeaponSlots[SlotIndex] = FBreachItem();
+        if (SlotIndex == ActiveWeaponSlot) { EquipAnyWeapon(); }
+        return;
+    }
+    SlotIndex -= WeaponSlotCount;
+    if (Inventory.IsValidIndex(SlotIndex) &&
+        ABreachPickup::Place(*GetWorld(), Inventory[SlotIndex], Location))
+    {
+        Inventory[SlotIndex] = FBreachItem();
+    }
+}
+
+void ABreachPlayer::DropInventoryOnDeath()
+{
+    if (WeaponSlots.IsValidIndex(ActiveWeaponSlot)) { WeaponSlots[ActiveWeaponSlot].LoadedAmmo = Ammo; }
+    const int32 Count = Inventory.Num() + WeaponSlots.Num();
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        FBreachItem& Item = Index < WeaponSlots.Num() ? WeaponSlots[Index] : Inventory[Index - WeaponSlots.Num()];
+        const float Angle = Index * (360.0f / Count);
+        if (ABreachPickup::Place(*GetWorld(), Item, FindDropLocation(FRotator(0, Angle, 0).Vector() * 75)))
+        {
+            Item = FBreachItem();
+        }
+    }
+    int32 Pile = 0;
+    for (const auto& Class : BreachItems::AmmoClasses())
+    {
+        int32& Reserve = AmmoReserves[static_cast<int32>(Class.Kind)];
+        if (Reserve <= 0) { continue; }
+        FBreachItem Item = FBreachItem::Make(Class.Kind);
+        Item.Charges = Reserve;
+        if (ABreachPickup::Place(*GetWorld(), Item, FindDropLocation(FRotator(0, 51 * Pile++, 0).Vector() * 115)))
+        {
+            Reserve = 0;
+        }
+    }
+    ActiveWeaponSlot = INDEX_NONE;
+    EquippedWeaponIndex = INDEX_NONE;
+    Ammo = 0;
+    bDevArsenalOpen = false;
+    OnEquippedWeapon();
+}

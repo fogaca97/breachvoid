@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Games",
+  "Description": "Project BREACH combat prototype",
+  "Modules": [
+    { "Name": "Breach", "Type": "Runtime", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }]
+}
