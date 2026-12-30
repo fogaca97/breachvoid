@@ -1,4 +1,6 @@
 #include "BreachSession.h"
+#include "BreachOperations.h"
+#include "BreachSurvival.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
@@ -12,6 +14,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
@@ -25,7 +28,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogBreachSession, Log, All);
 
 namespace
 {
-    const FIntVector Directions[] = {{1, 0, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}};
+    const FIntVector LegacyRoomDirections[] = {{1, 0, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}};
     const FLinearColor ClosedColor = BreachBrand::Gunmetal * 5.0f;
     const FLinearColor LockedColor = BreachBrand::CriticalRed;
     const FLinearColor OpeningColor = BreachBrand::HazardGold;
@@ -151,7 +154,10 @@ namespace
             {
                 const auto* Weapon = Item.Kind == EBreachItemKind::Weapon ? BreachMatch::WeaponAt(Item.Weapon) : nullptr;
                 if (!Weapon || Weapon->bPreviewOnly || Weapon->DamageTier <= Threat.MaxTier) { return; }
-                const int32 Reserve = Player->GetAmmoReserve(BreachItems::AmmoForWeapon(Item.Weapon));
+                if (State.bSurvival && Item.Durability==0) { return; }
+                const EBreachItemKind Kind=BreachItems::AmmoForWeapon(Item.Weapon);
+                const int32 Reserve = Player->HasInfiniteReserve(Kind) ? Weapon->Capacity :
+                    Player->GetAmmoReserve(Kind);
                 if (Weapon->Capacity == 0 || static_cast<int64>(Loaded) + Reserve >= Weapon->Cost)
                 {
                     Threat.MaxTier = Weapon->DamageTier;
@@ -281,11 +287,16 @@ void ABreachGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
     DOREPLIFETIME(ABreachGameState, bMapReady);
     DOREPLIFETIME(ABreachGameState, Failure);
     DOREPLIFETIME(ABreachGameState, ObjectiveMarkers);
+    DOREPLIFETIME(ABreachGameState, Operation);
+    DOREPLIFETIME(ABreachGameState, OperationId);
+    DOREPLIFETIME(ABreachGameState, bSurvival);
+    DOREPLIFETIME(ABreachGameState, DoorMethods);
+    DOREPLIFETIME(ABreachGameState, AccessCards);
 }
 
 void ABreachGameState::CreditKill(int32 ResistanceTier)
 {
-    if (!HasAuthority() || DoorPrice == 0 || Mission == EBreachMission::Complete) { return; }
+    if (!HasAuthority() || bSurvival || DoorPrice == 0 || Mission == EBreachMission::Complete) { return; }
     const int32 Reward = 10 + 10 * FMath::Clamp(ResistanceTier, 1, 3);
     Coins += FMath::Min(Reward, MAX_int32 - Coins);
     ForceNetUpdate();
@@ -293,7 +304,7 @@ void ABreachGameState::CreditKill(int32 ResistanceTier)
 
 bool ABreachGameState::SpendCoins(int32 Price)
 {
-    if (!HasAuthority() || Price < 0 || Coins < Price) { return false; }
+    if (!HasAuthority() || bSurvival || Price < 0 || Coins < Price) { return false; }
     Coins -= Price;
     ForceNetUpdate();
     return true;
@@ -304,6 +315,27 @@ bool ABreachGameState::PayForDoor()
     if (!SpendCoins(DoorPrice)) { return false; }
     if (DoorPrice > 0) { DoorPrice = FMath::Min(100, DoorPrice + 10); }
     return true;
+}
+
+void ABreachGameState::IgnoreDoorForRoute(int32 Door, FCollisionQueryParams& Query) const
+{
+    if (const auto* Mesh = DoorMeshes.Find(Door)) { Query.AddIgnoredComponent(Mesh->Get()); }
+}
+
+bool ABreachGameState::DoorwayOccupied(int32 Door) const
+{
+    const auto* Box=DoorMeshes.Find(Door);
+    if (!Box) { return true; }
+    const auto* Mesh=Box->Get();
+    const FVector Half=Mesh->Bounds.BoxExtent;
+    const FBox Doorway(Mesh->GetComponentLocation()-Half-FVector(21,21,6),
+        Mesh->GetComponentLocation()+Half+FVector(21,21,6));
+    for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+    {
+        if (!(It->IsA<APawn>()||It->IsA<ABreachPickup>()||It->IsA<ABreachOperationTarget>())) { continue; }
+        if (It->GetComponentsBoundingBox(true).Intersect(Doorway)) { return true; }
+    }
+    return false;
 }
 
 UStaticMeshComponent* ABreachGameState::AddBlock(const FVector& Position, const FVector& Dimensions,
@@ -374,7 +406,7 @@ void ABreachGameState::OnLayout()
             Light->RegisterComponent();
         }
 
-        for (const FIntVector& Direction : Directions)
+        for (const FIntVector& Direction : LegacyRoomDirections)
         {
             const int32* Neighbor = Cells.Find(Chunk.Cell + Direction);
             if (Neighbor && *Neighbor < Chunk.Id) { continue; }
@@ -434,6 +466,7 @@ void ABreachGameState::OnLayout()
     for (int32 Id = 0; Id < Layout.Markers.Num(); ++Id)
     {
         const FBreachMapMarker& Marker = Layout.Markers[Id];
+        if (OperationId && Marker.Role == EBreachMarker::Objective) { continue; }
         if (Marker.Role == EBreachMarker::Objective || Marker.Role == EBreachMarker::Search)
         {
             const bool bSearch = Marker.Role == EBreachMarker::Search;
@@ -460,6 +493,8 @@ void ABreachGameState::OnLayout()
     }
     if (GetNetMode() != NM_DedicatedServer)
     {
+        UMaterialInterface* DoorSteel = LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Breach/FreeAssets/Materials/M_RustSteel.M_RustSteel"), nullptr, LOAD_NoWarn);
         for (const auto& Pair : DoorMeshes)
         {
             UStaticMeshComponent& Block = *Pair.Value;
@@ -467,6 +502,7 @@ void ABreachGameState::OnLayout()
             if (auto* Leaf = AddEnvironmentSkin(Block, TEXT("Architecture/Doors/Door_DarkMetal"),
                 FVector(Size.X, FMath::Max(24.0, Size.Y), Size.Z)))
             {
+                if (DoorSteel) { Leaf->SetMaterial(0, DoorSteel); }
                 DoorLeaves.Add(Pair.Key, Leaf);
                 ClosedLeafLocations.Add(Pair.Key, Leaf->GetRelativeLocation());
                 Block.SetHiddenInGame(true, false);
@@ -478,12 +514,17 @@ void ABreachGameState::OnLayout()
                 Trim->SetRelativeRotation(Block.GetRelativeRotation());
                 Trim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Trim->SetCanEverAffectNavigation(false);
+                return Trim;
             };
             for (const double Side : {-1.0, 1.0})
             {
                 Frame(FVector(Side * 48, 0, 0), FVector(9, Size.Y + 14, Size.Z));
             }
-            Frame(FVector(0, 0, 48), FVector(Size.X + 8, Size.Y + 14, 11));
+            auto* Header = Frame(FVector(0, 0, 48), FVector(Size.X + 8, Size.Y + 14, 11));
+            if (auto* Paint = Cast<UMaterialInstanceDynamic>(Header->GetMaterial(0)))
+            {
+                DoorHeaderMaterials.Add(Pair.Key, Paint);
+            }
         }
     }
     OnDoors();
@@ -492,20 +533,20 @@ void ABreachGameState::OnLayout()
 void ABreachGameState::OnDoors()
 {
     for (const auto& Door : DoorMeshes) { ApplyDoorAppearance(Door.Key); }
-    SetActorTickEnabled(DoorLeaves.Num() > 0 && Doors.Contains(EBreachDoorState::Opening));
+    SetActorTickEnabled(DoorLeaves.Num() > 0 && (Doors.Contains(EBreachDoorState::Opening)||Doors.Contains(EBreachDoorState::Closing)));
 }
 
 void ABreachGameState::SetDoor(int32 Id, EBreachDoorState Value, double FinishAt)
 {
     if (!Doors.IsValidIndex(Id) || Doors[Id] == Value) { return; }
-    if (Value == EBreachDoorState::Opening)
+    if (Value == EBreachDoorState::Opening || Value == EBreachDoorState::Closing)
     {
         DoorAnimationTimes.SetNum(Doors.Num());
         DoorAnimationTimes[Id] = FVector2D(GetServerWorldTimeSeconds(), FinishAt);
     }
     Doors[Id] = Value;
     ApplyDoorAppearance(Id);
-    SetActorTickEnabled(DoorLeaves.Num() > 0 && Doors.Contains(EBreachDoorState::Opening));
+    SetActorTickEnabled(DoorLeaves.Num() > 0 && (Doors.Contains(EBreachDoorState::Opening)||Doors.Contains(EBreachDoorState::Closing)));
     ForceNetUpdate();
 }
 
@@ -514,7 +555,8 @@ void ABreachGameState::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     for (const auto& Door : DoorLeaves)
     {
-        if (Doors.IsValidIndex(Door.Key) && Doors[Door.Key] == EBreachDoorState::Opening)
+        if (Doors.IsValidIndex(Door.Key) &&
+            (Doors[Door.Key] == EBreachDoorState::Opening||Doors[Door.Key] == EBreachDoorState::Closing))
         {
             ApplyDoorAppearance(Door.Key);
         }
@@ -547,18 +589,20 @@ void ABreachGameState::ApplyDoorAppearance(int32 Id)
     if (!Block || !Doors.IsValidIndex(Id)) { return; }
     const EBreachDoorState State = Doors[Id];
     const bool bOpen = State == EBreachDoorState::Open;
-    (*Block)->SetCollisionEnabled(bOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+    const bool bClosing=State==EBreachDoorState::Closing;
+    (*Block)->SetCollisionEnabled(bOpen || bClosing ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
     (*Block)->SetVisibility(!bOpen, true);
     if (const auto* Leaf = DoorLeaves.Find(Id))
     {
         double Alpha = 0;
-        if (State == EBreachDoorState::Opening && DoorAnimationTimes.IsValidIndex(Id))
+        if ((State == EBreachDoorState::Opening || bClosing) && DoorAnimationTimes.IsValidIndex(Id))
         {
             const FVector2D Window = DoorAnimationTimes[Id];
             if (Window.Y > Window.X)
             {
                 const double Elapsed = GetServerWorldTimeSeconds() - Window.X;
                 Alpha = FMath::Clamp(Elapsed / (Window.Y - Window.X), 0.0, 1.0);
+                if (bClosing) { Alpha=1-Alpha; }
                 if (Elapsed < .45 && !PlayedDoorSounds.Contains(Id))
                 {
                     PlayedDoorSounds.Add(Id);
@@ -569,6 +613,14 @@ void ABreachGameState::ApplyDoorAppearance(int32 Id)
         }
         const double Slide = 100.0 * FMath::SmoothStep(0.0, 1.0, Alpha);
         (*Leaf)->SetRelativeLocation(ClosedLeafLocations.FindChecked(Id) + FVector(0, 0, Slide));
+    }
+    if (bSurvival && State!=EBreachDoorState::Opening && !bClosing) { PlayedDoorSounds.Remove(Id); }
+    if (const auto* Header = DoorHeaderMaterials.Find(Id))
+    {
+        const FLinearColor Color = State == EBreachDoorState::Locked ? LockedColor :
+            bOpen ? BreachBrand::OperationalGreen :
+            (State == EBreachDoorState::Opening || bClosing) ? OpeningColor : BreachBrand::HazardGold;
+        (*Header)->SetVectorParameterValue(TEXT("Color"), Color);
     }
     if (UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>((*Block)->GetMaterial(0)))
     {
@@ -598,23 +650,46 @@ FBox ABreachGameState::MapBounds() const
         Layout.FloorHeight + 100));
 }
 
-bool ABreachGameState::FindInteraction(const ABreachPlayer& Player, int32& DoorId, int32& MarkerId, ABreachPickup*& Pickup) const
+bool ABreachGameState::FindInteraction(const ABreachPlayer& Player, int32& DoorId, int32& MarkerId, ABreachPickup*& Pickup,
+    ABreachOperationTarget** Objective) const
 {
     DoorId = INDEX_NONE;
     MarkerId = INDEX_NONE;
     Pickup = nullptr;
+    if (Objective) { *Objective = nullptr; }
     FVector Eyes;
     FRotator View;
     Player.GetActorEyesViewPoint(Eyes, View);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachInteraction), false, &Player);
     FHitResult Hit;
-    if (!GetWorld()->LineTraceSingleByChannel(Hit, Eyes, Eyes + View.Vector() * 270, ECC_Visibility, Query))
+    const bool bHit=GetWorld()->LineTraceSingleByChannel(Hit, Eyes, Eyes + View.Vector() * 270, ECC_Visibility, Query);
+    if (bSurvival)
+    {
+        const FVector Delta=View.Vector()*(bHit?Hit.Distance:270.);
+        double Nearest=1.;
+        for (const auto& Entry : DoorMeshes)
+        {
+            if (!Doors.IsValidIndex(Entry.Key)||Doors[Entry.Key]!=EBreachDoorState::Open) { continue; }
+            const auto* Mesh=Entry.Value.Get();
+            const FTransform Transform=Mesh->GetComponentTransform();
+            const FVector LocalStart=Transform.InverseTransformPosition(Eyes);
+            const FVector LocalDelta=Transform.InverseTransformVector(Delta);
+            if (FMath::IsNearlyZero(LocalDelta.Y)) { continue; }
+            const double T=-LocalStart.Y/LocalDelta.Y;
+            const FVector Point=LocalStart+LocalDelta*T;
+            if (T>=0 && T<Nearest && FMath::Abs(Point.X)<=50 && FMath::Abs(Point.Z)<=50)
+            { Nearest=T; DoorId=Entry.Key; }
+        }
+        if (DoorId!=INDEX_NONE) { return true; }
+    }
+    if (!bHit)
     {
         return false;
     }
 
     Pickup = Cast<ABreachPickup>(Hit.GetActor());
     if (Pickup) { return true; }
+    if (Objective && (*Objective = Cast<ABreachOperationTarget>(Hit.GetActor()))) { return true; }
     for (const auto& Pair : DoorMeshes)
     {
         if (Hit.GetComponent() == Pair.Value.Get()) { DoorId = Pair.Key; return true; }
@@ -782,7 +857,8 @@ void FBreachSpawnService::Process(FBreachSpawnPlan& Plan, ABreachGameState& Stat
         const int32 MarkerId = Request.Markers[Request.Cursor];
         Request.Cursor = (Request.Cursor + 1) % Request.Markers.Num();
         const auto& Marker = State.Layout.Markers[MarkerId];
-        if (!State.Zones[Marker.Zone].bAccessible || !InRange(Marker.Position)) { continue; }
+        if (!State.Zones[Marker.Zone].bAccessible || !InRange(Marker.Position) ||
+            (State.Operation && !State.Operation->CanSpawnIn(Marker.Zone))) { continue; }
         ++Checked;
         const double Extent = State.Layout.IsPolygonal() ? (Marker.Zone == 0 ? 75 : 28) : 55;
         FNavLocation Origin;

@@ -50,7 +50,15 @@ public:
     void Tick(float DeltaSeconds) override;
     void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
     void GetActorEyesViewPoint(FVector& Location, FRotator& Rotation) const override;
-    void ReceiveHit(int32 Damage = 1);
+    void ReceiveHit(int32 Damage = 1, bool bBite = true);
+    bool IsSurvival() const;
+    bool HasInfiniteReserve(EBreachItemKind Kind) const;
+    float GetDoorForceProgress() const { return DoorForceProgress; }
+    const FBreachItem* GetActiveWeaponItem() const
+    { return WeaponSlots.IsValidIndex(ActiveWeaponSlot) ? &WeaponSlots[ActiveWeaponSlot] : nullptr; }
+    void SetOperationCarry(bool bCarry);
+    int32 GetCombatWeaponIndex() const { return DevWeaponIndex; }
+    UFUNCTION(Exec) void BreachEventoOperacao(int32 Tipo);
     bool StoreItem(const FBreachItem& Item);
     void ReleaseHeldActions();
     void CloseInventory();
@@ -85,6 +93,8 @@ public:
     int32 GetActiveWeaponSlot() const { return ActiveWeaponSlot; }
 
     UFUNCTION(Client, Reliable) void ClientFeedback(const FString& Message, bool bRecoil, bool bBite = false);
+    UFUNCTION(NetMulticast, Unreliable) void MulticastWeaponShot(int32 WeaponIndex, FVector_NetQuantize Location,
+        FVector_NetQuantizeNormal Direction);
     UFUNCTION(Exec) void BreachMapDebug();
     UFUNCTION(Exec) void BreachExportMap();
 
@@ -116,6 +126,7 @@ private:
     int32 DraggedInventorySlot = INDEX_NONE;
     FGuid DraggedInventoryId;
     bool bInventoryOpen = false;
+    UPROPERTY(ReplicatedUsing=UpdateRunSpeed) bool bOperationCarry = false;
     bool bMapOpen = false;
     void ToggleMap();
     void ToggleInventory();
@@ -144,18 +155,30 @@ private:
     void StartCrouch();
     void StopCrouch();
     void StartJump();
-    void UpdateRunSpeed();
+    UFUNCTION() void UpdateRunSpeed();
     UFUNCTION(Server, Reliable) void ServerSetSprinting(bool bEnabled);
     void FinishReload();
 
     UPROPERTY(Config, EditDefaultsOnly, Category="Movement", meta=(ClampMin="1"))
-    float WalkSpeed = 440.0f;
+    float WalkSpeed = 365.0f;
 
     UPROPERTY(Config, EditDefaultsOnly, Category="Movement", meta=(ClampMin="1"))
-    float SprintSpeed = 660.0f;
+    float SprintSpeed = 560.0f;
 
     UPROPERTY(Config, EditDefaultsOnly, Category="Movement", meta=(ClampMin="1"))
-    float CrouchSpeed = 220.0f;
+    float CrouchSpeed = 185.0f;
+
+    UPROPERTY(Config, EditDefaultsOnly, Category="Movement", meta=(ClampMin="1"))
+    float GroundAcceleration = 1100.0f;
+
+    UPROPERTY(Config, EditDefaultsOnly, Category="Movement", meta=(ClampMin="1"))
+    float GroundBraking = 1450.0f;
+
+    UPROPERTY(Config, EditDefaultsOnly, Category="Feedback", meta=(ClampMin="0", ClampMax="1"))
+    float ShotCameraMotion = 1.0f;
+
+    UPROPERTY(Config, EditDefaultsOnly, Category="Feedback", meta=(ClampMin="0", ClampMax="1"))
+    float ShotFlashStrength = 1.0f;
 
     UPROPERTY(Config, EditDefaultsOnly, Category="Movement", meta=(ClampMin="1"))
     float JumpStrength = 430.0f;
@@ -167,6 +190,11 @@ private:
     UFUNCTION(Server, Reliable) void ServerSetFireHeld(bool bHeld);
     UFUNCTION(Server, Reliable) void ServerReload();
     UFUNCTION(Server, Reliable) void ServerInteract();
+    UFUNCTION(Server, Reliable) void ServerReleaseInteract();
+    friend class ABreachGameMode;
+    int32 ForceDoor=INDEX_NONE;
+    double ForceDoorStarted=0;
+    UPROPERTY(Replicated) float DoorForceProgress=0;
     UFUNCTION(Server, Reliable) void ServerRestartRound();
 
     UPROPERTY()
@@ -179,7 +207,28 @@ private:
 
     float GetReloadDuration() const;
     float VisualRecoil = 0.0f;
+    float CameraRecoil = 0.0f;
+    float ShotRecoilAge = 0.f;
+    float ShotRecoilSide = 1.f;
+    void StartShotEffects(int32 WeaponIndex, const FVector& Location, const FVector& Direction, float Weight);
+    void UpdateShotEffects(float DeltaSeconds);
+    FVector GetMuzzleLocation(int32 WeaponIndex, const FVector& Fallback) const;
+
+    struct FShotSmoke
+    {
+        TWeakObjectPtr<class UMaterialBillboardComponent> Sprite;
+        FVector Origin = FVector::ZeroVector;
+        FVector Velocity = FVector::ZeroVector;
+        float Age = 1.f;
+        float Strength = 1.f;
+    };
+    TArray<FShotSmoke, TInlineAllocator<8>> ShotSmoke;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialBillboardComponent> MuzzleFlash;
+    UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> MuzzleLight;
+    float FlashRemaining = 0.f;
+    float FlashWeight = 1.f;
     double BiteTintUntil = 0.0;
+    UPROPERTY(Transient) TObjectPtr<class USoundAttenuation> ShotAttenuation;
     UPROPERTY(Replicated) int32 Health = MaxHealth;
     UPROPERTY(Replicated) int32 Ammo = 0;
     UPROPERTY(ReplicatedUsing=OnReloading) bool bReloading = false;
@@ -204,7 +253,11 @@ public:
     void Destroyed() override;
     void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
     bool ReceiveImpact(float Impact, ABreachPlayer* Eliminator, int32 DamageTier = 1,
-        const FVector* HitPoint = nullptr);
+        const FVector* HitPoint = nullptr, int32 CausalWeapon = INDEX_NONE);
+    int32 GetResistanceTier() const { return ResistanceTier; }
+    int32 GetEnemyId() const { return EnemyId; }
+    int32 OperationArena = INDEX_NONE;
+    FVector OperationHome = FVector::ZeroVector;
     void ConfigureSpawn(int32 Id, const FBreachEnemyChoice& Choice, float SpeedMultiplier);
 
 private:
@@ -218,6 +271,7 @@ private:
     UPROPERTY(ReplicatedUsing=UpdateEnemyVisuals) uint8 AttackPose = 0;
     UPROPERTY(ReplicatedUsing=UpdateEnemyVisuals) float WeakpointHeight = .5f;
     TWeakObjectPtr<ABreachPlayer> WindupTarget;
+    TWeakObjectPtr<class ABreachOperationTarget> WindupRobot;
     int32 EnemyId = INDEX_NONE;
     float MaxHitPoints = 16;
     float HitPoints = 16;
@@ -230,6 +284,7 @@ private:
     float Recovery = 1;
     double AttackStateUntil = 0;
     double NextMoveAt = 0.0;
+    bool bConfirmedDeath = false;
     int32 ActiveVisualAnimation = INDEX_NONE;
 };
 
@@ -269,6 +324,7 @@ public:
     void TryRestart();
 
 private:
+    friend class ABreachOperation;
     struct FOpening
     {
         int32 Door;
@@ -281,6 +337,7 @@ private:
     void UseMarker(ABreachPlayer& Player, int32 Id);
     void AttemptDoor(ABreachPlayer& Player, int32 Id);
     void PlaceAmmoCrates(const FBreachMapDescriptor& Map);
+    void PlaceSurvivalAccessCards();
     bool DoorUnlocked(EBreachAccess Rule) const;
     TArray<ABreachPlayer*> ActivePlayers() const;
 
@@ -290,6 +347,7 @@ private:
     BreachMatch::FSetup MatchSetup;
     BreachMapV2::FRequest MapRequest;
     FString ApprovedMapHash;
+    FString ApprovedOperationHash;
     FString MapRequestError;
     bool bLegacyMap = false;
     TArray<TWeakObjectPtr<APlayerController>> WaitingPlayers;

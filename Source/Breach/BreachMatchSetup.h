@@ -38,6 +38,12 @@ namespace BreachMatch
 
     enum class EAmmoFamily : uint8 { Light, Medium, Shell, Heavy, Fuel, Explosive, Energy, Melee };
 
+    struct FPenetration
+    {
+        int32 MaxTargets = 1;
+        float SpeedRetention = 0;
+    };
+
     struct FWeapon
     {
         const TCHAR* Id;
@@ -63,6 +69,7 @@ namespace BreachMatch
         bool bAutomatic;
         int32 DamageTier;
         bool bPreviewOnly = false;
+        FPenetration Penetration;
     };
 
     inline constexpr FWeapon Weapons[] = {
@@ -110,12 +117,14 @@ namespace BreachMatch
         FString Level = Arena;
         FString Mode = Solo;
         FDifficulty Difficulty;
+        int32 Operation = 0;
+        int32 HydraulicPolicy = 0;
 
         FString Options() const
         {
-            return FString::Printf(TEXT("BreachMap=%s?BreachCharacter=%s?BreachWeapon=%s?BreachMode=%s?BreachGod=%d?BreachSpeed=%d?BreachPopulation=%d"),
+            return FString::Printf(TEXT("BreachMap=%s?BreachCharacter=%s?BreachWeapon=%s?BreachMode=%s?BreachGod=%d?BreachSpeed=%d?BreachPopulation=%d?BreachOperation=%d?HydraulicPolicy=%d"),
                 Maps[Map].Id, Characters[Character].Id, Weapons[Weapon].Id, *Mode,
-                Difficulty.bGodMode ? 1 : 0, Difficulty.Speed, Difficulty.Population);
+                Difficulty.bGodMode ? 1 : 0, Difficulty.Speed, Difficulty.Population, Operation, HydraulicPolicy);
         }
     };
 }

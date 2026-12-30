@@ -1,4 +1,5 @@
 #include "BreachPrototype.h"
+#include "BreachSurvival.h"
 #include "BreachInventoryLayout.h"
 
 #include "Components/CapsuleComponent.h"
@@ -19,6 +20,17 @@ namespace
     }
 }
 
+bool ABreachPlayer::IsSurvival() const
+{
+    const auto* State=GetWorld()->GetGameState<ABreachGameState>();
+    return State && State->bSurvival;
+}
+
+bool ABreachPlayer::HasInfiniteReserve(EBreachItemKind Kind) const
+{
+    return IsSurvival() && BreachItems::CanonicalAmmo(Kind) != EBreachItemKind::Empty;
+}
+
 int32 ABreachPlayer::GetAmmoReserve(EBreachItemKind Kind) const
 {
     const int32 Index = static_cast<int32>(BreachItems::CanonicalAmmo(Kind));
@@ -30,7 +42,7 @@ int32 ABreachPlayer::GetAmmoCratePrice() const
     const auto* State = GetWorld()->GetGameState<ABreachGameState>();
     const auto* Progress = GetPlayerState<ABreachRunPlayerState>();
     const EBreachItemKind Kind = GetAmmoKind();
-    if (!State || !Progress || Kind == EBreachItemKind::Empty || DevWeaponIndex != EquippedWeaponIndex)
+    if (!State || State->bSurvival || !Progress || Kind == EBreachItemKind::Empty || DevWeaponIndex != EquippedWeaponIndex)
     {
         return INDEX_NONE;
     }
@@ -83,18 +95,24 @@ bool ABreachPlayer::StoreItem(const FBreachItem& Item)
     if (!HasAuthority() || Health <= 0 || Item.IsEmpty()) { return false; }
     if (const int32 Amount = BreachItems::AmmoPickupCount(Item.Kind, Item.Charges); Amount > 0)
     {
+        if (HasInfiniteReserve(Item.Kind)) { return true; }
         int32& Reserve = AmmoReserves[static_cast<int32>(BreachItems::CanonicalAmmo(Item.Kind))];
         if (Reserve == MAX_int32) { return false; }
         Reserve += FMath::Min(Amount, MAX_int32 - Reserve);
         return true;
     }
+    FBreachItem Stored=Item;
     if (Item.Kind == EBreachItemKind::Weapon)
     {
         const int32 Slot = SlotForWeapon(Item.Weapon);
         if (!WeaponSlots.IsValidIndex(Slot)) { return false; }
+        if (IsSurvival() && Stored.Durability<0)
+        {
+            if (const auto* Weapon=BreachMatch::WeaponAt(Stored.Weapon)) { Stored.Durability=BreachSurvival::MaxWear(*Weapon); }
+        }
         if (WeaponSlots[Slot].IsEmpty())
         {
-            WeaponSlots[Slot] = Item;
+            WeaponSlots[Slot] = Stored;
             if (ActiveWeaponSlot == INDEX_NONE) { EquipWeaponSlot(Slot); }
             return true;
         }
@@ -102,14 +120,14 @@ bool ABreachPlayer::StoreItem(const FBreachItem& Item)
 
     const int32 EmptySlot = Inventory.IndexOfByPredicate([](const FBreachItem& Entry) { return Entry.IsEmpty(); });
     if (EmptySlot == INDEX_NONE) { return false; }
-    Inventory[EmptySlot] = Item;
+    Inventory[EmptySlot] = Stored;
     Inventory[EmptySlot].bEquipped = false;
     return true;
 }
 
 bool ABreachPlayer::EquipWeaponSlot(int32 Slot)
 {
-    if (!WeaponSlots.IsValidIndex(Slot) || WeaponSlots[Slot].IsEmpty() ||
+    if ((bOperationCarry && Slot != 1) || !WeaponSlots.IsValidIndex(Slot) || WeaponSlots[Slot].IsEmpty() ||
         (bReloading && Slot == ActiveWeaponSlot) ||
         !ApplyWeaponMesh(WeaponSlots[Slot].Weapon)) { return false; }
     GetWorldTimerManager().ClearTimer(ReloadTimer);
@@ -128,6 +146,20 @@ bool ABreachPlayer::EquipWeaponSlot(int32 Slot)
     bDevArsenalOpen = false;
     VisualRecoil = 0;
     return true;
+}
+
+void ABreachPlayer::SetOperationCarry(bool bCarry)
+{
+    if (!HasAuthority() || bOperationCarry==bCarry) { return; }
+    bOperationCarry=bCarry;
+    if (bCarry)
+    {
+        StopSprint();
+        StopFiring();
+        if (!EquipWeaponSlot(1)) { GetWorldTimerManager().ClearTimer(ReloadTimer); bReloading=false; }
+    }
+    UpdateRunSpeed();
+    ForceNetUpdate();
 }
 
 void ABreachPlayer::EquipAnyWeapon()
@@ -306,6 +338,7 @@ void ABreachPlayer::DropInventorySelection()
 
 bool ABreachPlayer::GetActiveDecoy(FVector& Location) const
 {
+    if (ForceDoor!=INDEX_NONE) { Location=GetActorLocation(); return true; }
     if (DecoyExpires <= GetWorld()->GetTimeSeconds()) { return false; }
     Location = DecoyLocation;
     return true;
@@ -326,6 +359,49 @@ void ABreachPlayer::ServerUseInventory_Implementation(int32 SlotIndex)
     FBreachItem& Selected = Inventory[SlotIndex];
     switch (Selected.Kind)
     {
+        case EBreachItemKind::Grenade:
+        {
+            if (!State->bSurvival || Selected.Charges <= 0) { return; }
+            FVector Eye;
+            FRotator Aim;
+            GetActorEyesViewPoint(Eye, Aim);
+            FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachGrenade), false, this);
+            FVector Center = Eye + Aim.Vector() * 750;
+            FHitResult Hit;
+            if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Center, ECC_Visibility, Query))
+            {
+                Center = Hit.ImpactPoint + Hit.ImpactNormal * 10;
+            }
+            Selected = FBreachItem();
+            constexpr float Radius = 250;
+            for (TActorIterator<ABreachInfected> It(GetWorld()); It; ++It)
+            {
+                const FVector Target = It->GetActorLocation();
+                const double Distance = FVector::Dist(Center, Target);
+                if (Distance >= Radius) { continue; }
+                if (!GetWorld()->LineTraceSingleByChannel(Hit, Center, Target, ECC_Visibility, Query) ||
+                    Hit.GetActor() == *It)
+                {
+                    It->ReceiveImpact(100.f * (1.f - .6f * Distance / Radius), this, 2);
+                }
+            }
+            ClientFeedback(TEXT("Granada utilizada."), false);
+            break;
+        }
+        case EBreachItemKind::RepairKit:
+        {
+            if (!State->bSurvival || !WeaponSlots.IsValidIndex(ActiveWeaponSlot)) { return; }
+            auto& Active=WeaponSlots[ActiveWeaponSlot];
+            const auto* Weapon=BreachMatch::WeaponAt(Active.Weapon);
+            const int32 Max=Weapon ? BreachSurvival::MaxWear(*Weapon) : -1;
+            if (Max<0 || Active.Durability<0 || Active.Durability>=Max)
+            { ClientFeedback(TEXT("Equipe uma arma reparável e danificada."),false); return; }
+            const int32 Percent=FMath::Clamp(GetDefault<UBreachSurvivalSettings>()->RepairPercent,1,100);
+            Active.Durability=FMath::Min(Max,Active.Durability+FMath::RoundToInt32(Max*(Percent/100.)));
+            Selected=FBreachItem();
+            ClientFeedback(TEXT("Arma reparada."),false);
+            break;
+        }
         case EBreachItemKind::Medical:
             if (Health >= MaxHealth) { ClientFeedback(TEXT("A vida já está cheia."), false); return; }
             ++Health;

@@ -1,9 +1,11 @@
 #include "BreachMenuWidget.h"
+#include "../BreachSurvival.h"
 #include "../BreachVisuals.h"
 
 #include "../BreachBrand.h"
 #include "../BreachPrototype.h"
 #include "BreachMenuMode.h"
+#include "../BreachOperations.h"
 #include "BreachMenuScene.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -40,6 +42,26 @@ void UBreachMenuWidget::ChooseMap() { OpenCatalog(EPage::Maps); }
 void UBreachMenuWidget::ChooseCharacter() { OpenCatalog(EPage::Characters); }
 void UBreachMenuWidget::ChooseWeapon() { OpenCatalog(EPage::Weapons); }
 void UBreachMenuWidget::ShowDifficulty() { TransitionTo(EPage::Difficulty); }
+void UBreachMenuWidget::ToggleRulesMode()
+{
+    auto& Setup = GetOwningPlayer<ABreachMenuController>()->GetMatchSetup();
+    Setup.Mode = Setup.Mode == BreachSurvival::Mode ? BreachMatch::Solo : BreachSurvival::Mode;
+    BuildPage(EPage::Lobby);
+}
+
+void UBreachMenuWidget::CycleOperation()
+{
+#if !UE_BUILD_SHIPPING
+    auto& Setup=GetOwningPlayer<ABreachMenuController>()->GetMatchSetup();
+    if (Setup.Operation==15 && Setup.HydraulicPolicy==1) { Setup.HydraulicPolicy=2; }
+    else
+    {
+        Setup.Operation=(Setup.Operation+1)%16;
+        Setup.HydraulicPolicy=Setup.Operation==15 ? 1 : 0;
+    }
+    BuildPage(EPage::Lobby);
+#endif
+}
 
 void UBreachMenuWidget::RefreshDifficulty()
 {
@@ -122,6 +144,12 @@ void UBreachMenuWidget::PreviewChoice(int32 Index)
         Title = Weapon.Name;
         Details = FString::Printf(TEXT("%s / %s\n%s\nDano %d · D%d · %s"), Weapon.Category, Weapon.Rarity,
             Weapon.Mode, Weapon.Damage, Weapon.DamageTier, BreachItems::AmmoClassName(Index));
+        if (GetOwningPlayer<ABreachMenuController>()->GetMatchSetup().Mode == BreachSurvival::Mode)
+        {
+            const int32 Maximum = BreachSurvival::MaxWear(Weapon);
+            Details += Maximum < 0 ? FString(TEXT("\nIndestrutível")) :
+                FString::Printf(TEXT("\nDurabilidade máxima %d"), Maximum / BreachSurvival::WearUnit);
+        }
         ABreachMenuScene* Scene = Cast<ABreachMenuScene>(GetOwningPlayer()->GetViewTarget());
         PreviewPlaceholder->SetVisibility(Scene && Scene->SetWeaponPreview(*BreachVisuals::WeaponPath(Index)) ?
             ESlateVisibility::Collapsed : ESlateVisibility::Visible);
@@ -201,7 +229,9 @@ void UBreachMenuWidget::BuildLobby(EPage Page)
     Panel->AddChildToVerticalBox(HeadingRow)->SetPadding(FMargin(0, 4, 0, 12));
     UHorizontalBoxSlot* HeadingSlot = HeadingRow->AddChildToHorizontalBox(AddText(Heading, 36, TEXT("BoldCondensed"), SteelWhite));
     HeadingSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    UHorizontalBoxSlot* ModeSlot = HeadingRow->AddChildToHorizontalBox(AddText(TEXT("MODO SOLO"), 17, TEXT("BoldCondensed"), HazardGold));
+    const bool bSurvival = Setup.Mode == BreachSurvival::Mode;
+    UHorizontalBoxSlot* ModeSlot = HeadingRow->AddChildToHorizontalBox(
+        AddText(bSurvival ? TEXT("SOBREVIVÊNCIA") : TEXT("CLÁSSICO"), 17, TEXT("BoldCondensed"), HazardGold));
     ModeSlot->SetVerticalAlignment(VAlign_Center);
     UHorizontalBox* Columns = WidgetTree->ConstructWidget<UHorizontalBox>();
     Panel->AddChildToVerticalBox(Columns)->SetPadding(FMargin(0, 8, 0, 12));
@@ -231,10 +261,17 @@ void UBreachMenuWidget::BuildLobby(EPage Page)
         const auto& Map = BreachMatch::Maps[Setup.Map];
         const auto& Character = BreachMatch::Characters[Setup.Character];
         const auto& Weapon = BreachMatch::Weapons[Setup.Weapon];
+        AddRow(TEXT("Modo de jogo"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ToggleRulesMode), INDEX_NONE,
+            bSurvival ? TEXT("Sobrevivência · durabilidade e portas especiais") :
+                TEXT("Clássico · economia e munição limitada"), TEXT("↔"));
         AddRow(TEXT("Mapa"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ChooseMap), INDEX_NONE, Map.Name, TEXT("→"));
         AddRow(TEXT("Personagem"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ChooseCharacter), INDEX_NONE, Character.Name, TEXT("→"));
         AddRow(TEXT("Arma inicial"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ChooseWeapon), INDEX_NONE,
             FString::Printf(TEXT("%s  /  %s"), Weapon.Name, Weapon.Category), TEXT("→"));
+#if !UE_BUILD_SHIPPING
+        AddRow(TEXT("Operação dev"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget,CycleOperation), INDEX_NONE,
+            BreachOperations::Label(Setup.Operation,Setup.HydraulicPolicy), TEXT("→"));
+#endif
         AddRow(TEXT("Dificuldade"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ShowDifficulty), INDEX_NONE,
             FString::Printf(TEXT("Vel. %.2f× · Qtd. %.2f×%s"), Setup.Difficulty.SpeedMultiplier(),
             Setup.Difficulty.PopulationMultiplier(), Setup.Difficulty.bGodMode ? TEXT(" · God Mode") : TEXT("")),

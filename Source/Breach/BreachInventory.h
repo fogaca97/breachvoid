@@ -16,7 +16,7 @@ enum class EBreachItemKind : uint8
 {
     Empty, Medical, Ammunition, Weapon, PistolAmmo, RifleAmmo, ShotgunAmmo, PrecisionAmmo, HeavyAmmo, SpecialAmmo,
     XPSupply, Vest, Helmet, Sight, Light, Grip, Suppressor, AlternateMagazine, Turret, Robot, Detector, Decoy,
-    Defense, Keycard, AccessTool, Fuel, ExplosiveAmmo, Spotlight, AmmoCrate, Count UMETA(Hidden)
+    Defense, Keycard, AccessTool, Fuel, ExplosiveAmmo, Spotlight, AmmoCrate, RepairKit, Grenade, Count UMETA(Hidden)
 };
 
 namespace BreachItems
@@ -41,7 +41,7 @@ namespace BreachItems
     const TCHAR* AmmoClassName(int32 WeaponIndex);
     int32 AmmoPickupCount(EBreachItemKind Kind, int32 Charges);
     EBreachItemKind DrawSupply(FRandomStream& Random, bool bAllowEmpty, EBreachLootBox Box,
-        EBreachItemKind Excluded);
+        EBreachItemKind Excluded, bool bSurvival = false);
 }
 
 USTRUCT()
@@ -54,9 +54,15 @@ struct FBreachItem
     UPROPERTY() int32 Weapon = INDEX_NONE;
     UPROPERTY() int32 LoadedAmmo = 0;
     UPROPERTY() int32 Charges = 0;
+    UPROPERTY() int32 Durability = INDEX_NONE;
+    UPROPERTY() int32 AccessDoor = INDEX_NONE;
+    UPROPERTY() float Heat = 0;
+    UPROPERTY() double HeatTime = 0;
+    UPROPERTY() bool bOverheated = false;
     UPROPERTY() bool bEquipped = false;
 
     bool IsEmpty() const { return Kind == EBreachItemKind::Empty; }
+    FString ConditionText() const;
     const TCHAR* Name() const;
     static FBreachItem Make(EBreachItemKind Kind, int32 Weapon = INDEX_NONE, int32 LoadedAmmo = 0);
 };

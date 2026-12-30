@@ -7,11 +7,12 @@
 
 class ABreachPlayer;
 class ABreachPickup;
+class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UStaticMeshComponent;
 
 UENUM(BlueprintType)
-enum class EBreachDoorState : uint8 { Locked, Closed, Opening, Open };
+enum class EBreachDoorState : uint8 { Locked, Closed, Opening, Open, Closing };
 
 UENUM(BlueprintType)
 enum class EBreachDiscovery : uint8 { Undiscovered, Discovering, Discovered };
@@ -59,15 +60,23 @@ public:
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Map") bool bMapReady = false;
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Map") FString Failure;
     UPROPERTY(Replicated) TArray<int32> ObjectiveMarkers;
+    UPROPERTY(Replicated) TObjectPtr<class ABreachOperation> Operation;
+    UPROPERTY(Replicated) int32 OperationId = 0;
+    UPROPERTY(Replicated) bool bSurvival = false;
+    UPROPERTY(Replicated) TArray<uint8> DoorMethods;
+    UPROPERTY(Replicated) TArray<int32> AccessCards;
 
     UFUNCTION() void OnLayout();
     void SetDoor(int32 Id, EBreachDoorState Value, double FinishAt = 0);
     void CreditKill(int32 ResistanceTier);
     bool SpendCoins(int32 Price);
     bool PayForDoor();
+    void IgnoreDoorForRoute(int32 Door, FCollisionQueryParams& Query) const;
+    bool DoorwayOccupied(int32 Door) const;
     UFUNCTION(NetMulticast, Unreliable) void MulticastLootSound(FVector_NetQuantize Location);
     FBox MapBounds() const;
-    bool FindInteraction(const ABreachPlayer& Player, int32& DoorId, int32& MarkerId, ABreachPickup*& Pickup) const;
+    bool FindInteraction(const ABreachPlayer& Player, int32& DoorId, int32& MarkerId, ABreachPickup*& Pickup,
+        class ABreachOperationTarget** Objective = nullptr) const;
 
     UFUNCTION(BlueprintCallable, Category="Map") bool ExportLayout() const;
     UFUNCTION(BlueprintCallable, Category="Map") void DrawLayoutDebug(float Duration = 20) const;
@@ -83,6 +92,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> BlockMaterial;
     UPROPERTY() TMap<int32, TObjectPtr<UStaticMeshComponent>> DoorMeshes;
     UPROPERTY() TMap<int32, TObjectPtr<UStaticMeshComponent>> DoorLeaves;
+    UPROPERTY() TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> DoorHeaderMaterials;
     TMap<int32, FVector> ClosedLeafLocations;
     TSet<int32> PlayedDoorSounds;
     UPROPERTY(ReplicatedUsing=OnDoors) TArray<FVector2D> DoorAnimationTimes;

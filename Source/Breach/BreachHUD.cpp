@@ -1,4 +1,6 @@
 #include "BreachPrototype.h"
+#include "BreachOperations.h"
+#include "BreachSurvival.h"
 
 #include "BreachBrand.h"
 #include "BreachLootBoxes.h"
@@ -85,6 +87,9 @@ void ABreachHUD::DrawHUD()
     const TCHAR* Objectives[] = {TEXT("Restaure a energia"), TEXT("Ative o terminal de contenção"),
         TEXT("Ative o terminal de extração"), TEXT("Extração concluída")};
     const int32 Stage = static_cast<int32>(State->Mission);
+    const ABreachOperation* Op = State->Operation;
+    const FString ObjectiveText = Op ? Op->Objective : FString(Objectives[Stage]);
+    const bool bWon = Op ? Op->bWon : bComplete;
     if (Player->IsMapOpen())
     {
         const float Left = Inset + 24;
@@ -100,14 +105,16 @@ void ABreachHUD::DrawHUD()
         const int32 MarkerId = State->ObjectiveMarkers.IsValidIndex(Stage) && !bComplete ?
             State->ObjectiveMarkers[Stage] : INDEX_NONE;
         const auto* Target = State->Layout.Markers.IsValidIndex(MarkerId) ? &State->Layout.Markers[MarkerId] : nullptr;
-        Label(Target ? FString::Printf(TEXT("%s  ·  %.0f m"), Objectives[Stage],
-            FVector::Dist2D(Here, Target->Position) / 100.0) : FString(Objectives[Stage]),
-            Left + 20, Top + 46, 18, bComplete ? OperationalGreen : HazardGold);
+        const bool bHasTarget = Op ? Op->bHasPin : Target != nullptr;
+        const FVector TargetPosition = Op ? Op->Pin : Target ? Target->Position : FVector::ZeroVector;
+        Label(bHasTarget ? FString::Printf(TEXT("%s  ·  %.0f m"), *ObjectiveText,
+            FVector::Dist2D(Here, TargetPosition) / 100.0) : ObjectiveText,
+            Left + 20, Top + 46, 18, bWon ? OperationalGreen : HazardGold);
 
         TArray<TArray<FVector2D, TInlineAllocator<8>>> Outlines;
         FBox2D Bounds(ForceInit);
         Bounds += FVector2D(Here);
-        if (Target) { Bounds += FVector2D(Target->Position); }
+        if (bHasTarget) { Bounds += FVector2D(TargetPosition); }
         for (const FBreachChunk& Chunk : State->Layout.Chunks)
         {
             if (!State->Zones.IsValidIndex(Chunk.Zone) || !State->Zones[Chunk.Zone].bAccessible) { continue; }
@@ -140,9 +147,9 @@ void ABreachHUD::DrawHUD()
                 DrawLine(A.X * Scale, A.Y * Scale, B.X * Scale, B.Y * Scale, SteelWhite.CopyWithNewOpacity(.55f), Scale);
             }
         }
-        if (Target)
+        if (bHasTarget)
         {
-            const auto Pin = Plot(FVector2D(Target->Position));
+            const auto Pin = Plot(FVector2D(TargetPosition));
             Rect(Pin.X - 4, Pin.Y - 4, 8, 8, HazardGold);
             DrawIcon(TEXT("flag"), Pin.X - 9, Pin.Y - 24, 18, HazardGold);
         }
@@ -156,12 +163,22 @@ void ABreachHUD::DrawHUD()
         Label(TEXT("■ Objetivo"), Left + 113, Bottom - 30, 16, HazardGold);
         return;
     }
-    constexpr float ObjectiveWidth = 294;
-    const FLinearColor ObjectiveAccent = bComplete ? OperationalGreen : HazardGold;
+    const float ObjectiveWidth = Op ? 375 : 294;
+    const FLinearColor ObjectiveAccent = bWon ? OperationalGreen : bComplete ? CriticalRed : HazardGold;
     Rect(Inset, Inset, ObjectiveWidth, 64, Surface);
     Rect(Inset, Inset, 3, 64, ObjectiveAccent);
     Label(TEXT("OBJETIVO"), Inset + 14, Inset + 9, 14, ObjectiveAccent);
-    Label(Objectives[static_cast<int32>(State->Mission)], Inset + 14, Inset + 31, 21, SteelWhite);
+    const float ObjectiveSize = FMath::Min(21.f, 21.f * (ObjectiveWidth-29) / FMath::Max(1.f,Measure(ObjectiveText,21)));
+    Label(ObjectiveText, Inset + 14, Inset + 31, ObjectiveSize, SteelWhite);
+    if (Op && !bComplete)
+    {
+        if (Op->PublicDeadline>0)
+        {
+            const int32 Seconds=FMath::Max(0,FMath::CeilToInt(Op->PublicDeadline-State->GetServerWorldTimeSeconds()));
+            Label(FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60),Inset+ObjectiveWidth-70,Inset+9,14,HazardGold);
+        }
+        if (!Op->Alert.IsEmpty()) { Banner(Op->Alert, Height*.24f, HazardGold); }
+    }
 
     if (!bComplete)
     {
@@ -183,7 +200,7 @@ void ABreachHUD::DrawHUD()
         }
         constexpr float HordeWidth = 214;
         const float X = Width - Inset - HordeWidth;
-        const bool bEconomy = State->DoorPrice > 0;
+        const bool bEconomy = !State->bSurvival && State->DoorPrice > 0;
         Rect(X, Inset, HordeWidth, bEconomy ? 64 : 36, Surface);
         Rect(X, Inset, HordeWidth, 2, Gunmetal);
         Label(HordeStatus, X + 13, Inset + 9, 17, SteelWhite);
@@ -273,12 +290,14 @@ void ABreachHUD::DrawHUD()
 
     const bool bReloading = Player->IsReloading();
     const bool bUsesAmmo = Player->GetMagazineSize() > 0;
+    const bool bInfiniteReserve = Player->HasInfiniteReserve(Player->GetAmmoKind());
     const bool bLowAmmo = bUsesAmmo && Player->GetAmmo() <= Player->GetMagazineSize() / 4;
     const FLinearColor AmmoAccent = bUsesAmmo && Player->GetAmmo() == 0 ? CriticalRed :
         bLowAmmo || bReloading ? HazardGold : SteelWhite;
     const float AmmoX = Width - Inset - PanelWidth;
-    Rect(AmmoX, Bottom, PanelWidth, PanelHeight, Surface);
-    Rect(AmmoX + PanelWidth - 3, Bottom, 3, PanelHeight, AmmoAccent);
+    const float AmmoTop = Bottom - (State->bSurvival ? 18 : 0);
+    Rect(AmmoX, AmmoTop, PanelWidth, PanelHeight + Bottom - AmmoTop, Surface);
+    Rect(AmmoX + PanelWidth - 3, AmmoTop, 3, PanelHeight + Bottom - AmmoTop, AmmoAccent);
     Label(Player->GetWeaponName(), AmmoX + 14, Bottom + 9, 16, SteelWhite);
     const FString Ammo = FString::Printf(TEXT("%02d"), Player->GetAmmo());
     if (bUsesAmmo)
@@ -286,11 +305,12 @@ void ABreachHUD::DrawHUD()
         DrawIcon(Player->GetAmmo() == 0 ? TEXT("circle-alert") : TEXT("ammo-box"),
             AmmoX + 12, Bottom + 32, 23, AmmoAccent);
         Label(Ammo, AmmoX + 42, Bottom + 26, 34, AmmoAccent);
-        Label(FString::Printf(TEXT("/ %02d"), Player->GetMagazineSize()),
+        Label(bInfiniteReserve ? FString(TEXT("/ ∞")) : FString::Printf(TEXT("/ %02d"), Player->GetMagazineSize()),
             AmmoX + 50 + Measure(Ammo, 34), Bottom + 37, 20, SteelWhite);
     }
     const int32 Reserve = Player->GetAmmoReserve(Player->GetAmmoKind());
     const FString ReloadStatus = bReloading ? FString(TEXT("RECARREGANDO")) :
+        bInfiniteReserve ? FString(TEXT("RESERVA INFINITA")) :
         FString::Printf(TEXT("%d NA RESERVA%s"), Reserve, bLowAmmo && Reserve > 0 ? TEXT(" · R") : TEXT(""));
     if (bUsesAmmo)
     {
@@ -302,12 +322,26 @@ void ABreachHUD::DrawHUD()
         Rect(AmmoX + 14, Bottom + 82, PanelWidth - 28, 2, Gunmetal);
         Rect(AmmoX + 14, Bottom + 82, (PanelWidth - 28) * Player->GetReloadProgress(), 2, HazardGold);
     }
+    if (State->bSurvival)
+    {
+        if (const FBreachItem* Item = Player->GetActiveWeaponItem())
+        {
+            const FString Status = Item->ConditionText() + (Item->bOverheated ? FString(TEXT(" · Superaquecida")) :
+                Item->Heat > 0 ? FString::Printf(TEXT(" · Calor %d%%"), FMath::RoundToInt(Item->Heat)) : FString());
+            if (!Status.IsEmpty())
+            {
+                Label(Status, AmmoX + 14, AmmoTop + 2, 13,
+                    Item->Durability == 0 || Item->bOverheated ? CriticalRed : SteelWhite);
+            }
+        }
+    }
 
     if (Player->GetHealth() <= 0 || bComplete)
     {
-        Banner(bComplete ? TEXT("Extração concluída · Enter para reiniciar") :
+        Banner(bComplete ? (Op ? Op->Objective+TEXT(" · Enter para reiniciar") :
+            FString(TEXT("Extração concluída · Enter para reiniciar"))) :
             TEXT("Você caiu · Enter reinicia quando toda a equipe cair"), CenterY + 34,
-            bComplete ? OperationalGreen : CriticalRed);
+            bWon ? OperationalGreen : CriticalRed);
         return;
     }
 
@@ -344,9 +378,11 @@ void ABreachHUD::DrawHUD()
             {
                 const EBreachItemKind Kind = BreachItems::AmmoForWeapon(Item.Weapon);
                 const TCHAR* Class = BreachItems::AmmoClassName(Item.Weapon);
-                const FString Supply = Kind == EBreachItemKind::Empty ? FString(Class) :
-                    FString::Printf(TEXT("%s · %d + %d"), Class, bActive ? Player->GetAmmo() : Item.LoadedAmmo,
-                        Player->GetAmmoReserve(Kind));
+                const FString ReserveText = Player->HasInfiniteReserve(Kind) ? FString(TEXT("∞")) :
+                    FString::FromInt(Player->GetAmmoReserve(Kind));
+                FString Supply = Kind == EBreachItemKind::Empty ? FString(Class) :
+                    FString::Printf(TEXT("%s · %d + %s"), Class, bActive ? Player->GetAmmo() : Item.LoadedAmmo, *ReserveText);
+                if (State->bSurvival) { Supply += TEXT(" · ") + Item.ConditionText(); }
                 Label(Supply, X + 10, Y + 46, 12, bActive ? OperationalGreen : SteelWhite);
             }
         }
@@ -357,7 +393,8 @@ void ABreachHUD::DrawHUD()
         for (int32 Index = 0; Index < Classes.Num(); ++Index)
         {
             const auto& Class = Classes[Index];
-            const FString Count = FString::Printf(TEXT("%s  %d"), Class.Name, Player->GetAmmoReserve(Class.Kind));
+            const FString Count = FString::Printf(TEXT("%s  %s"), Class.Name, Player->HasInfiniteReserve(Class.Kind) ?
+                TEXT("∞") : *FString::FromInt(Player->GetAmmoReserve(Class.Kind)));
             Label(Count, Left + 16 + (Index % 4) * ReserveWidth, Top + 164 + (Index / 4) * 22, 15,
                 Class.Kind == Player->GetAmmoKind() ? HazardGold : SteelWhite);
         }
@@ -380,7 +417,15 @@ void ABreachHUD::DrawHUD()
             Label(Item.Name(), X + 10, Y + 25, 17, SteelWhite);
             if (bWeapon)
             {
-                Label(BreachItems::AmmoClassName(Item.Weapon), X + 10, Y + 43, 12, SteelWhite);
+                const FString AmmoClass = BreachItems::AmmoClassName(Item.Weapon);
+                Label(State->bSurvival ? AmmoClass + TEXT(" · ") + Item.ConditionText() : AmmoClass,
+                    X + 10, Y + 43, 12, SteelWhite);
+            }
+            else if (Item.Kind == EBreachItemKind::RepairKit)
+            {
+                Label(FString::Printf(TEXT("F · Repara %d%% da arma equipada"),
+                    FMath::Clamp(GetDefault<UBreachSurvivalSettings>()->RepairPercent, 1, 100)),
+                    X + 10, Y + 43, 12, SteelWhite);
             }
             else if (Item.Kind == EBreachItemKind::Spotlight)
             {
@@ -439,9 +484,15 @@ void ABreachHUD::DrawHUD()
     FString Prompt;
     int32 Door, Marker;
     ABreachPickup* Pickup = nullptr;
-    if (State->FindInteraction(*Player, Door, Marker, Pickup))
+    ABreachOperationTarget* OperationTarget = nullptr;
+    if (State->FindInteraction(*Player, Door, Marker, Pickup, &OperationTarget))
     {
-        if (IsValid(Pickup))
+        if (OperationTarget)
+        {
+            Symbol=TEXT("cog");
+            Prompt=OperationTarget->Prompt();
+        }
+        else if (IsValid(Pickup))
         {
             Symbol = TEXT("hand");
             if (Pickup->GetItem().Kind == EBreachItemKind::AmmoCrate)
@@ -458,14 +509,43 @@ void ABreachHUD::DrawHUD()
                         State->Coins >= Price ? TEXT("E  Repor estoque") : TEXT("Saldo insuficiente"), Refill, Price);
                 }
             }
-            else { Prompt = FString::Printf(TEXT("E  Recolher %s"), Pickup->GetItem().Name()); }
+            else
+            {
+                const FBreachItem& Item = Pickup->GetItem();
+                Prompt = FString::Printf(TEXT("E  Recolher %s"), Item.Name());
+                if (State->bSurvival && Item.AccessDoor >= 0) { Prompt += FString::Printf(TEXT(" · Porta %02d"), Item.AccessDoor + 1); }
+                if (State->bSurvival && Item.Kind == EBreachItemKind::Weapon)
+                {
+                    Prompt += TEXT(" · ") + Item.ConditionText();
+                    if (const FBreachItem* Active = Player->GetActiveWeaponItem())
+                    {
+                        Prompt += TEXT(" / Em uso: ") + Active->ConditionText();
+                    }
+                }
+            }
         }
         else if (State->Doors.IsValidIndex(Door))
         {
             const EBreachDoorState DoorState = State->Doors[Door];
             Symbol = DoorState == EBreachDoorState::Locked ? TEXT("lock") : TEXT("door-open");
             if (DoorState == EBreachDoorState::Opening) { Prompt = TEXT("Abrindo…"); }
+            else if (DoorState == EBreachDoorState::Closing) { Prompt = TEXT("Fechando…"); }
             else if (DoorState == EBreachDoorState::Locked) { Prompt = TEXT("Porta bloqueada"); }
+            else if (State->bSurvival && State->DoorMethods.IsValidIndex(Door))
+            {
+                const auto Method = static_cast<EBreachDoorMethod>(State->DoorMethods[Door]);
+                if (DoorState == EBreachDoorState::Open) { Prompt = TEXT("E  Fechar porta"); }
+                else if (Method == EBreachDoorMethod::Forced)
+                {
+                    Prompt = FString::Printf(TEXT("Segure %s  Forçar porta · %d%%"), *InteractKey,
+                        FMath::RoundToInt(Player->GetDoorForceProgress() * 100));
+                }
+                else if (Method == EBreachDoorMethod::Card && !State->AccessCards.Contains(Door))
+                {
+                    Prompt = FString::Printf(TEXT("Cartão %02d necessário"), Door + 1);
+                }
+                else { Prompt = TEXT("E  Abrir porta"); }
+            }
             else if (State->DoorPrice == 0) { Prompt = TEXT("E  Abrir porta"); }
             else
             {
@@ -496,7 +576,7 @@ void ABreachHUD::DrawHUD()
     if (Prompt.StartsWith(TEXT("E  "))) { Prompt = InteractKey + Prompt.Mid(1); }
     Banner(Prompt, CenterY + 42, HazardGold, Symbol);
     const FString Feedback = Player->GetFeedback();
-    const TCHAR* FeedbackIcon = Feedback == TEXT("Acerto eficaz") ? TEXT("crosshair") :
+    const TCHAR* FeedbackIcon = Feedback == TEXT("Acerto eficaz") || Feedback.StartsWith(TEXT("Perfuração")) ? TEXT("crosshair") :
         Feedback == TEXT("Acerto ineficaz") ? TEXT("shield-minus") :
         Feedback == TEXT("Acerto crítico") ? TEXT("target") :
         Feedback.StartsWith(TEXT("Inventário cheio")) ? TEXT("circle-alert") :

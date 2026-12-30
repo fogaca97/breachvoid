@@ -1,4 +1,6 @@
 #include "BreachPrototype.h"
+#include "BreachOperations.h"
+#include "BreachSurvival.h"
 #include "BreachPlayerController.h"
 
 #include "Components/BoxComponent.h"
@@ -90,6 +92,12 @@ void ABreachGameMode::InitGame(const FString& MapName, const FString& Options, F
     bDebugMap = UGameplayStatics::HasOption(Options, TEXT("BreachDebug"));
     bLegacyMap = UGameplayStatics::HasOption(Options, TEXT("LegacyMap"));
     ApprovedMapHash = UGameplayStatics::ParseOption(Options, TEXT("MapHash"));
+    if (UGameplayStatics::ParseOption(Options,TEXT("BreachMode"))==BreachSurvival::Mode) { MatchSetup.Mode=BreachSurvival::Mode; }
+#if !UE_BUILD_SHIPPING
+    MatchSetup.Operation = ReadSetting(TEXT("BreachOperation"), 0, 0, 15);
+    MatchSetup.HydraulicPolicy = ReadSetting(TEXT("HydraulicPolicy"), 0, 0, 2);
+    ApprovedOperationHash = UGameplayStatics::ParseOption(Options, TEXT("OperationHash"));
+#endif
     if (!bLegacyMap && BreachMapV2::ReadOptions(MatchSetup.Map, Options, MapRequest, MapRequestError) &&
         !WorldOption.IsEmpty() && !UGameplayStatics::HasOption(Options, TEXT("MapSeed")))
     {
@@ -138,16 +146,39 @@ void ABreachGameMode::InitGameState()
     State->Zones[0].bAccessible = true;
     State->Zones[0].Discovery = EBreachDiscovery::Discovered;
     State->Zones[0].Encounter = EBreachEncounterState::Resolved;
-    if (MatchSetup.Difficulty.Population == 0)
+    State->bSurvival=MatchSetup.Mode==BreachSurvival::Mode;
+    if (State->bSurvival || MatchSetup.Difficulty.Population == 0)
     {
         State->Coins = 0;
         State->DoorPrice = 0;
     }
     State->Doors.Init(EBreachDoorState::Closed, State->Layout.Connections.Num());
+    if (State->bSurvival)
+    {
+        FRandomStream DoorDraws(BreachMap::DeriveSeed(WorldSeed,"SurvivalDoors",0));
+        const auto* Rules=GetDefault<UBreachSurvivalSettings>();
+        for (int32 Id=0;Id<State->Doors.Num();++Id)
+        {
+            const int32 Roll=DoorDraws.RandRange(1,100);
+            State->DoorMethods.Add(static_cast<uint8>(Roll<=Rules->CardWeight ? EBreachDoorMethod::Card :
+                Roll<=Rules->CardWeight+Rules->ForcedWeight ? EBreachDoorMethod::Forced : EBreachDoorMethod::Manual));
+        }
+    }
+    State->OperationId = MatchSetup.Operation;
+    if (MatchSetup.Operation != 0)
+    {
+        State->Operation = GetWorld()->SpawnActor<ABreachOperation>();
+        if (!State->Operation || !State->Operation->Initialize(*this, MatchSetup.Operation,
+            MatchSetup.HydraulicPolicy, ApprovedOperationHash, Error))
+        {
+            State->Failure = Error.IsEmpty() ? TEXT("Falha ao iniciar operação.") : Error;
+            return;
+        }
+    }
     RefreshLocks();
 
     FRandomStream Mission(BreachMap::DeriveSeed(SessionSeed, "Mission", 0));
-    for (const EBreachZone Type : {EBreachZone::Power, EBreachZone::Containment, EBreachZone::Extraction})
+    if (!State->Operation) for (const EBreachZone Type : {EBreachZone::Power, EBreachZone::Containment, EBreachZone::Extraction})
     {
         TArray<int32> Slots;
         for (int32 Index = 0; Index < State->Layout.Markers.Num(); ++Index)
@@ -181,7 +212,8 @@ void ABreachGameMode::BeginPlay()
     ABreachGameState* State = GetGameState<ABreachGameState>();
     if (!State || !State->Failure.IsEmpty()) { return; }
     BuildStartedAt = GetWorld()->GetTimeSeconds();
-    PlaceAmmoCrates(State->Layout);
+    if (State->bSurvival) { PlaceSurvivalAccessCards(); }
+    else { PlaceAmmoCrates(State->Layout); }
 
     const FBox Bounds = State->MapBounds();
     UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
@@ -205,6 +237,49 @@ void ABreachGameMode::BeginPlay()
     {
         State->ExportLayout();
         State->DrawLayoutDebug(60);
+    }
+}
+
+void ABreachGameMode::PlaceSurvivalAccessCards()
+{
+    auto* State=GetGameState<ABreachGameState>();
+    const auto& Map=State->Layout;
+    if (Map.Chunks.IsEmpty()) { return; }
+    TArray<int32> Depth;
+    Depth.Init(MAX_int32,Map.Chunks.Num());
+    Depth[0]=0;
+    TArray<int32> Queue{0};
+    for (int32 I=0;I<Queue.Num();++I)
+    {
+        for (const auto& Edge : Map.Connections)
+        {
+            const int32 Other=Edge.A==Queue[I]?Edge.B:Edge.B==Queue[I]?Edge.A:INDEX_NONE;
+            if (Depth.IsValidIndex(Other)&&Depth[Other]==MAX_int32) { Depth[Other]=Depth[Queue[I]]+1; Queue.Add(Other); }
+        }
+    }
+    for (int32 Door=0;Door<State->DoorMethods.Num();++Door)
+    {
+        if (State->DoorMethods[Door]!=static_cast<uint8>(EBreachDoorMethod::Card)) { continue; }
+        const auto& Edge=Map.Connections[Door];
+        const FVector Center=Map.ChunkCenter(Depth[Edge.A]<=Depth[Edge.B]?Edge.A:Edge.B);
+        FRandomStream Random(BreachMap::DeriveSeed(WorldSeed,"SurvivalCards",Door));
+        const float StartAngle=Random.FRandRange(0,360);
+        bool bPlaced=false;
+        for (int32 Try=0;Try<36 && !bPlaced;++Try)
+        {
+            const FVector P=Center+FRotator(0,StartAngle+Try*137.5,0).Vector()*(140+25*Try);
+            if (GetWorld()->LineTraceTestByChannel(Center+FVector(0,0,40),P+FVector(0,0,40),ECC_Visibility)) { continue; }
+            FHitResult Floor;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor,P+FVector(0,0,45),P-FVector(0,0,45),ECC_Visibility) ||
+                Floor.GetActor()!=State || Floor.ImpactNormal.Z<.7) { continue; }
+            const FVector Location=Floor.ImpactPoint+FVector(0,0,16);
+            if (GetWorld()->OverlapBlockingTestByChannel(Location,FQuat::Identity,ECC_Visibility,
+                FCollisionShape::MakeBox(FVector(30,22,14)))) { continue; }
+            FBreachItem Card=FBreachItem::Make(EBreachItemKind::Keycard);
+            Card.AccessDoor=Door;
+            bPlaced=ABreachPickup::Place(*GetWorld(),Card,Location)!=nullptr;
+        }
+        if (!bPlaced) { State->DoorMethods[Door]=static_cast<uint8>(EBreachDoorMethod::Forced); }
     }
 }
 
@@ -370,24 +445,63 @@ void ABreachGameMode::Tick(float DeltaSeconds)
     for (int32 Index = 0; Index < OpeningDoors.Num();)
     {
         const FOpening Opening = OpeningDoors[Index];
+        if (State->Doors[Opening.Door] == EBreachDoorState::Closing && State->DoorwayOccupied(Opening.Door))
+        {
+            State->SetDoor(Opening.Door, EBreachDoorState::Open);
+            OpeningDoors.RemoveAtSwap(Index);
+            continue;
+        }
         if (Now < Opening.FinishAt)
         {
             ++Index;
             continue;
         }
-        State->Zones[Opening.Destination].bAccessible = true;
-        State->SetDoor(Opening.Door, EBreachDoorState::Open);
+        if (State->Doors[Opening.Door]==EBreachDoorState::Closing)
+        {
+            State->SetDoor(Opening.Door,State->DoorwayOccupied(Opening.Door) ? EBreachDoorState::Open : EBreachDoorState::Closed);
+        }
+        else
+        {
+            State->Zones[Opening.Destination].bAccessible = true;
+            State->SetDoor(Opening.Door, EBreachDoorState::Open);
+        }
         OpeningDoors.RemoveAt(Index);
     }
 
     const TArray<ABreachPlayer*> Players = ActivePlayers();
-    Encounters.Tick(*State, *RuntimeConfig, Spawns, Players, Now);
-    Hordes.Tick(SessionSeed, *State, *RuntimeConfig, Spawns, Players, Now);
+    if (State->bSurvival)
+    {
+        for (ABreachPlayer* Player : Players)
+        {
+            if (Player->ForceDoor==INDEX_NONE) { continue; }
+            int32 Door,Marker; ABreachPickup* Pickup=nullptr;
+            if (!State->FindInteraction(*Player,Door,Marker,Pickup)||Door!=Player->ForceDoor||
+                State->Doors[Door]!=EBreachDoorState::Closed || (State->Operation && State->Operation->DoorBlocked(Door)) ||
+                State->DoorMethods[Door]!=static_cast<uint8>(EBreachDoorMethod::Forced) ||
+                Player->GetVelocity().SizeSquared2D()>FMath::Square(25.0))
+            { Player->ForceDoor=INDEX_NONE; Player->DoorForceProgress=0; continue; }
+            Player->DoorForceProgress=(Now-Player->ForceDoorStarted)/
+                FMath::Max(.25f,GetDefault<UBreachSurvivalSettings>()->ForceSeconds);
+            if (Player->DoorForceProgress>=1)
+            {
+                State->DoorMethods[Door]=static_cast<uint8>(EBreachDoorMethod::Manual);
+                Player->ForceDoor=INDEX_NONE; Player->DoorForceProgress=0;
+                AttemptDoor(*Player,Door);
+            }
+        }
+    }
+    if (State->Operation) { State->Operation->Advance(Now, Players); }
+    if (!State->Operation || !State->Operation->SuppressSpawns())
+    {
+        Encounters.Tick(*State, *RuntimeConfig, Spawns, Players, Now);
+        Hordes.Tick(SessionSeed, *State, *RuntimeConfig, Spawns, Players, Now);
+    }
     State->ActiveEnemies = Spawns.CountAlive();
 }
 
 bool ABreachGameMode::DoorUnlocked(EBreachAccess Rule) const
 {
+    if (GetGameState<ABreachGameState>()->OperationId) { return true; }
     const EBreachMission Mission = GetGameState<ABreachGameState>()->Mission;
     switch (Rule)
     {
@@ -402,7 +516,8 @@ void ABreachGameMode::RefreshLocks()
     ABreachGameState* State = GetGameState<ABreachGameState>();
     for (int32 Id = 0; Id < State->Doors.Num(); ++Id)
     {
-        if (State->Doors[Id] == EBreachDoorState::Open || State->Doors[Id] == EBreachDoorState::Opening) { continue; }
+        if (State->Doors[Id] == EBreachDoorState::Open || State->Doors[Id] == EBreachDoorState::Opening ||
+            State->Doors[Id] == EBreachDoorState::Closing) { continue; }
         State->SetDoor(Id, DoorUnlocked(State->Layout.Connections[Id].Rule) ?
             EBreachDoorState::Closed : EBreachDoorState::Locked);
     }
@@ -411,11 +526,24 @@ void ABreachGameMode::RefreshLocks()
 void ABreachGameMode::AttemptDoor(ABreachPlayer& Player, int32 Id)
 {
     ABreachGameState* State = GetGameState<ABreachGameState>();
+    if (State->Operation && State->Operation->DoorBlocked(Id))
+    {
+        Player.ClientFeedback(TEXT("Acesso selado pela operação."), false);
+        return;
+    }
     const FBreachConnection& Edge = State->Layout.Connections[Id];
     if (!DoorUnlocked(Edge.Rule))
     {
         Player.ClientFeedback(Edge.Rule == EBreachAccess::Power ?
             TEXT("Porta bloqueada. Restaure a energia.") : TEXT("Porta bloqueada. Proteja a contencao."), false);
+        return;
+    }
+    if (State->bSurvival && State->Doors[Id]==EBreachDoorState::Open)
+    {
+        if (State->DoorwayOccupied(Id)) { Player.ClientFeedback(TEXT("Vão ocupado."),false); return; }
+        const double Ends=GetWorld()->GetTimeSeconds()+FMath::Clamp(RuntimeConfig->DoorOpenTime,.1f,10.f);
+        State->SetDoor(Id,EBreachDoorState::Closing,Ends);
+        OpeningDoors.Add({Id,INDEX_NONE,Ends});
         return;
     }
     if (State->Doors[Id] != EBreachDoorState::Closed) { return; }
@@ -433,7 +561,26 @@ void ABreachGameMode::AttemptDoor(ABreachPlayer& Player, int32 Id)
     const int32 Destination = bFromA ? B.Zone : A.Zone;
     if (!State->Zones[Source].bAccessible) { return; }
     const int32 Price = State->DoorPrice;
-    if (!State->PayForDoor())
+    if (State->bSurvival)
+    {
+        const auto Method=static_cast<EBreachDoorMethod>(State->DoorMethods[Id]);
+        if (Method==EBreachDoorMethod::Card && !State->AccessCards.Contains(Id))
+        { Player.ClientFeedback(FString::Printf(TEXT("Cartão de acesso %02d necessário."),Id+1),false); return; }
+        if (Method==EBreachDoorMethod::Forced)
+        {
+            if (Player.ForceDoor!=Id)
+            {
+                Player.StopFiring();
+                Player.ForceDoor=Id;
+                Player.ForceDoorStarted=GetWorld()->GetTimeSeconds();
+                Player.DoorForceProgress=.01f;
+                State->MulticastLootSound(Player.GetActorLocation());
+            }
+            return;
+        }
+        State->DoorMethods[Id]=static_cast<uint8>(EBreachDoorMethod::Manual);
+    }
+    else if (!State->PayForDoor())
     {
         Player.ClientFeedback(FString::Printf(TEXT("Faltam %d moedas."), Price - State->Coins), false);
         return;
@@ -441,7 +588,11 @@ void ABreachGameMode::AttemptDoor(ABreachPlayer& Player, int32 Id)
 
     const double FinishAt = State->GetServerWorldTimeSeconds() + FMath::Clamp(RuntimeConfig->DoorOpenTime, 0.1f, 10.0f);
     State->SetDoor(Id, EBreachDoorState::Opening, FinishAt);
-    Encounters.Reserve(Destination, SessionSeed, *State, *RuntimeConfig, Spawns);
+    if ((!State->bSurvival || !State->Zones[Destination].bAccessible) &&
+        (!State->Operation || !State->Operation->SuppressSpawns()))
+    {
+        Encounters.Reserve(Destination, SessionSeed, *State, *RuntimeConfig, Spawns);
+    }
     OpeningDoors.Add({Id, Destination, FinishAt});
     Player.ClientFeedback(Price > 0 ? FString::Printf(TEXT("Porta comprada · −%d moedas"), Price) :
         FString(TEXT("Abrindo porta…")), false);
@@ -455,6 +606,7 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
 
     if (Marker.Role == EBreachMarker::Objective)
     {
+        if (State->OperationId) { return; }
         const int32 Stage = static_cast<int32>(State->Mission);
         if (!State->ObjectiveMarkers.IsValidIndex(Stage) || State->ObjectiveMarkers[Stage] != Id)
         {
@@ -481,11 +633,11 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
     const int32 PlayerSeed = BreachMap::DeriveSeed(RoundSeed, "PlayerSearch", Progress->GetPlayerId());
     FRandomStream Loot(BreachMap::DeriveSeed(PlayerSeed, "Loot", Id));
     const bool bLuckyNecklace = Player.HasLuckyNecklace();
-    const auto RollItem = [&Loot, bLuckyNecklace, &Marker](const FBreachItem* Previous)
+    const auto RollItem = [&Loot, bLuckyNecklace, &Marker, State](const FBreachItem* Previous)
     {
         const EBreachItemKind Excluded = Previous && Previous->Kind != EBreachItemKind::Weapon ?
             Previous->Kind : EBreachItemKind::Empty;
-        const EBreachItemKind Kind = BreachItems::DrawSupply(Loot, !bLuckyNecklace, Marker.LootBox, Excluded);
+        const EBreachItemKind Kind = BreachItems::DrawSupply(Loot, !bLuckyNecklace, Marker.LootBox, Excluded, State->bSurvival);
         if (Kind == EBreachItemKind::Empty) { return FBreachItem(); }
         if (Kind != EBreachItemKind::Weapon) { return FBreachItem::Make(Kind); }
         const double Roll = Loot.FRand();
@@ -560,15 +712,29 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
 
 void ABreachGameMode::TryInteract(ABreachPlayer& Player)
 {
-    const ABreachGameState* State = GetGameState<ABreachGameState>();
+    ABreachGameState* State = GetGameState<ABreachGameState>();
     if (!State || !State->bMapReady || Player.GetHealth() <= 0 || !Player.GetController() ||
         State->Mission == EBreachMission::Complete) { return; }
     int32 Door, Marker;
     ABreachPickup* Pickup = nullptr;
-    if (!State->FindInteraction(Player, Door, Marker, Pickup)) { return; }
+    ABreachOperationTarget* Objective = nullptr;
+    if (!State->FindInteraction(Player, Door, Marker, Pickup, &Objective)) { return; }
+    if (Objective && State->Operation)
+    {
+        State->Operation->Interact(Player, *Objective);
+        return;
+    }
     if (IsValid(Pickup))
     {
         const FBreachItem& Item = Pickup->GetItem();
+        if (State->bSurvival && Item.Kind==EBreachItemKind::Keycard && Item.AccessDoor>=0)
+        {
+            State->AccessCards.AddUnique(Item.AccessDoor);
+            Player.ClientFeedback(FString::Printf(TEXT("Cartão %02d registrado para a equipe."),Item.AccessDoor+1),false);
+            Pickup->Destroy();
+            State->ForceNetUpdate();
+            return;
+        }
         if (Item.Kind == EBreachItemKind::AmmoCrate)
         {
             Player.BuyAmmoAtCrate();

@@ -12,7 +12,7 @@ namespace
 {
     const TCHAR* SizeIds[] = {TEXT("VerySmall"), TEXT("Small"), TEXT("Medium"), TEXT("Large"), TEXT("VeryLarge")};
     const TCHAR* SizeNames[] = {TEXT("Muito pequeno"), TEXT("Pequeno"), TEXT("Médio"), TEXT("Grande"), TEXT("Muito grande")};
-    const TCHAR* Keys[] = {TEXT("coherence"), TEXT("geometry"), TEXT("angular"), TEXT("offset"), TEXT("compactness"),
+    const TCHAR* MapParameterKeys[] = {TEXT("coherence"), TEXT("geometry"), TEXT("angular"), TEXT("offset"), TEXT("compactness"),
         TEXT("external"), TEXT("corridor"), TEXT("loops"), TEXT("identity"), TEXT("diversity"), TEXT("degradation")};
     const TCHAR* Names[] = {TEXT("Coerência arquitetônica"), TEXT("Complexidade geométrica"), TEXT("Liberdade angular"),
         TEXT("Deslocamento dos encaixes"), TEXT("Compactação"), TEXT("Áreas externas"), TEXT("Corredores"),
@@ -69,7 +69,7 @@ namespace
             }
             const TSharedPtr<FJsonObject>* Parameters = nullptr;
             if (!Catalog.Sizes.IsValidIndex(Profile.Size) || !Object->TryGetObjectField(TEXT("parameters"), Parameters)) { return {}; }
-            for (const TCHAR* Key : Keys)
+            for (const TCHAR* Key : MapParameterKeys)
             {
                 int32 Number = 0;
                 if (!(*Parameters)->TryGetNumberField(Key, Number)) { return {}; }

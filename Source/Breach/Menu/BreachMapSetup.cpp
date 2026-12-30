@@ -1,4 +1,5 @@
 #include "BreachMenuWidget.h"
+#include "../BreachOperations.h"
 
 #include "../BreachBrand.h"
 #include "BreachMapPreview.h"
@@ -143,16 +144,21 @@ void UBreachMenuWidget::GenerateMapPreview()
     const int32 Revision = PreviewRevision;
     MapRequest.LootBoxes = GetDefault<UBreachLootBoxSettings>()->Rooms;
     const BreachMapV2::FRequest Request = MapRequest;
+    const auto& Setup=GetOwningPlayer<ABreachMenuController>()->GetMatchSetup();
+    const int32 Operation=Setup.Operation, Hydraulic=Setup.HydraulicPolicy;
     const auto Cancel = PreviewCancel;
-    Async(EAsyncExecution::ThreadPool, [Owner, Request, Revision, Cancel]
+    Async(EAsyncExecution::ThreadPool, [Owner, Request, Revision, Cancel, Operation, Hydraulic]
     {
         FBreachMapDescriptor Draft;
         FString Error;
         const double Started = FPlatformTime::Seconds();
-        const bool bValid = BreachMapV2::Generate(Request, Draft, Error, Cancel.Get());
+        FBreachOpPlan Plan;
+        const bool bValid = BreachMapV2::Generate(Request, Draft, Error, Cancel.Get()) &&
+            !Cancel->Load() && BreachOperations::Plan(Draft,Operation,Hydraulic,Plan,Error);
         const double Elapsed = (FPlatformTime::Seconds() - Started) * 1000;
         if (Cancel->Load()) { return; }
-        AsyncTask(ENamedThreads::GameThread, [Owner, Revision, bValid, Elapsed, Draft = MoveTemp(Draft), Error = MoveTemp(Error)]() mutable
+        AsyncTask(ENamedThreads::GameThread, [Owner, Revision, bValid, Elapsed, Operation, Hydraulic,
+            PlanHash=Plan.Hash, Draft = MoveTemp(Draft), Error = MoveTemp(Error)]() mutable
         {
             auto* Widget = Owner.Get();
             if (!Widget || Widget->CurrentPage != EPage::MapSetup || Widget->PreviewRevision != Revision) { return; }
@@ -179,6 +185,13 @@ void UBreachMenuWidget::GenerateMapPreview()
                 100.0 * Outside / Total, 100.0 * Halls / Total, Map.Connections.Num()-Total+1,
                 HighCeilings, *Map.MasterSeed, *Map.LayoutHash.Left(12))));
             Widget->Buttons[Widget->ConfirmMapRow]->SetIsEnabled(true);
+            if (Operation)
+            {
+                Widget->MapStatus->SetText(FText::FromString(BreachOperations::Label(Operation,Hydraulic)+
+                    (Operation==5||Operation==13||(Operation==15&&Hydraulic==1) ? TEXT(" · Vitória local\n") :
+                    TEXT(" · Extração\n"))+BreachOperations::Brief(Operation)+TEXT("\n")+Widget->MapStatus->GetText().ToString()+
+                    TEXT("\nPlano ")+PlanHash.Left(12)));
+            }
             UE_LOG(LogTemp, Log, TEXT("Map V2 preview %s took %.1fms"), *Map.LayoutHash, Elapsed);
         });
     });

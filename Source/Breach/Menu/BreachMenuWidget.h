@@ -97,8 +97,10 @@ private:
     UFUNCTION() void ChooseCharacter();
     UFUNCTION() void ChooseWeapon();
     UFUNCTION() void ShowDifficulty();
+    UFUNCTION() void ToggleRulesMode();
     UFUNCTION() void ConfirmChoice();
     UFUNCTION() void LaunchMatch();
+    UFUNCTION() void CycleOperation();
     UFUNCTION() void GenerateMapPreview();
     UFUNCTION() void ConfirmMap();
     UFUNCTION() void RestoreMapDefaults();

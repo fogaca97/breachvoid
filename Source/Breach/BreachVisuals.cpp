@@ -42,6 +42,8 @@ const TCHAR* BreachVisuals::IconForItem(const FBreachItem& Item)
         if (const auto* Weapon = BreachMatch::WeaponAt(Item.Weapon)) { return Weapon->Id; }
     }
     if (Item.Kind == K::AmmoCrate) { return TEXT("ammo-box"); }
+    if (Item.Kind == K::RepairKit) { return TEXT("cog"); }
+    if (Item.Kind == K::Grenade) { return TEXT("circle-alert"); }
     const K Ammo = BreachItems::CanonicalAmmo(Item.Kind);
     const K Kind = Ammo == K::Empty ? Item.Kind : Ammo;
     for (const FVisualItem& Entry : Items) { if (Entry.Kind == Kind) { return Entry.Icon; } }

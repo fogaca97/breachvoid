@@ -1,4 +1,5 @@
 #include "BreachMenuMode.h"
+#include "../BreachOperations.h"
 #include "../BreachVisuals.h"
 #include "Engine/StaticMesh.h"
 #include "../BreachPrototype.h"
@@ -113,13 +114,17 @@ void ABreachMenuController::StartCombat(const FBreachMapDescriptor& Manifest)
     Request.Profile = Manifest.Profile;
     Request.Size = Manifest.RequestedSize;
     Request.Overrides = Manifest.Overrides;
+    FBreachOpPlan Plan;
+    FString Error;
+    if (!BreachOperations::Plan(Manifest,MatchSetup.Operation,MatchSetup.HydraulicPolicy,Plan,Error)) { return; }
     Travel->Approve(Manifest);
     bCombatRequested = true;
     MatchSetup.Level = BreachMatch::Maps[MatchSetup.Map].Level;
     UE_LOG(LogTemp, Log, TEXT("Starting %s?%s"), *MatchSetup.Level, *MatchSetup.Options());
     SetInputMode(FInputModeGameOnly());
     bShowMouseCursor = false;
-    const FString Options = MatchSetup.Options() + TEXT("?") + BreachMapV2::Options(Request) + TEXT("?MapHash=") + Manifest.LayoutHash;
+    const FString Options = MatchSetup.Options() + TEXT("?") + BreachMapV2::Options(Request) +
+        TEXT("?MapHash=") + Manifest.LayoutHash + TEXT("?OperationHash=") + Plan.Hash;
     UGameplayStatics::OpenLevel(this, FName(*MatchSetup.Level), true, Options);
 }
 

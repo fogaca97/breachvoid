@@ -8,7 +8,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/TextureCube.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -76,6 +76,114 @@ namespace
         return bInside;
     }
 
+    struct FConcreteWallMesh
+    {
+        TArray<FVector> Points, Normals;
+        TArray<FVector2D> UVs;
+        TArray<FProcMeshTangent> Tangents;
+        TArray<int32> Triangles;
+
+        void AddFace(const FVector& Origin, const FVector& Across, const FVector& Up)
+        {
+            const int32 First = Points.Num();
+            const FVector Normal = FVector::CrossProduct(Across, Up).GetSafeNormal();
+            const FVector UAxis = Across.GetSafeNormal();
+            const FVector VAxis = Up.GetSafeNormal();
+            for (const FVector& Point : {Origin, Origin + Across, Origin + Across + Up, Origin + Up})
+            {
+                Points.Add(Point);
+                Normals.Add(Normal);
+                Tangents.Emplace(UAxis, false);
+                UVs.Emplace(FVector::DotProduct(Point, UAxis) / 300.0, FVector::DotProduct(Point, VAxis) / 300.0);
+            }
+            Triangles.Append({First, First + 2, First + 1, First, First + 3, First + 2});
+        }
+
+        void AddWall(const FBreachWallSpan& Wall, double Thickness)
+        {
+            const FVector Along(Wall.To - Wall.From, 0);
+            const FVector Across = FVector::CrossProduct(FVector::UpVector, Along).GetSafeNormal() * Thickness;
+            const FVector Up(0, 0, Wall.Height);
+            const FVector A = FVector(Wall.From, Wall.Bottom) - Across * .5;
+            const FVector B = A + Along;
+            AddFace(A, Along, Up);
+            AddFace(B + Across, -Along, Up);
+            AddFace(B, Across, Up);
+            AddFace(A + Across, -Across, Up);
+            AddFace(A + Up, Along, Across);
+            AddFace(A + Across, Along, -Across);
+        }
+    };
+
+    // The generator winds its room outlines counterclockwise. Offset both bands
+    // along the interior normals so the paint meets at angled corners.
+    void AddFloorMarkings(const FBreachChunk& Chunk, const FBreachMapDescriptor& Layout,
+        TArray<FVector>& Points, TArray<int32>& Triangles)
+    {
+        const auto& Outline = Chunk.Outline;
+        const int32 Count = Outline.Num();
+        if (Count < 3) { return; }
+        constexpr double Near = 24.0;
+        constexpr double Far = 42.0;
+        TArray<FVector2D, TInlineAllocator<32>> Normals, Corners;
+        for (int32 I = 0; I < Count; ++I)
+        {
+            const FVector2D Axis = (Outline[(I + 1) % Count] - Outline[I]).GetSafeNormal();
+            Normals.Emplace(-Axis.Y, Axis.X);
+        }
+        for (int32 I = 0; I < Count; ++I)
+        {
+            const FVector2D Corner = (Normals[(I + Count - 1) % Count] + Normals[I]).GetSafeNormal();
+            Corners.Add(Corner / FMath::Max(.32, FVector2D::DotProduct(Corner, Normals[I])));
+        }
+        for (int32 I = 0; I < Count; ++I)
+        {
+            const int32 Next = (I + 1) % Count;
+            const FVector2D Origin = Outline[I];
+            const FVector2D Span = Outline[Next] - Origin;
+            const double Length = Span.Size();
+            if (Length < 1) { continue; }
+            const FVector2D Axis = Span / Length;
+            const auto Paint = [&](double From, double To)
+            {
+                if (To - From < 2) { return; }
+                const FVector2D Start = Origin + Axis * From;
+                const FVector2D End = Origin + Axis * To;
+                const FVector2D StartNormal = From == 0 ? Corners[I] : Normals[I];
+                const FVector2D EndNormal = To == Length ? Corners[Next] : Normals[I];
+                const FVector2D A = Start + StartNormal * Near, B = End + EndNormal * Near;
+                const FVector2D C = End + EndNormal * Far, D = Start + StartNormal * Far;
+                // Tight concave shapes can run out of room for the full band.
+                if (FVector2D::DotProduct(B - A, Axis) <= 0 || FVector2D::DotProduct(C - D, Axis) <= 0 ||
+                    !FitsOutline(Outline, A, 1) || !FitsOutline(Outline, B, 1) ||
+                    !FitsOutline(Outline, C, 1) || !FitsOutline(Outline, D, 1) ||
+                    !FitsOutline(Outline, (A + B + C + D) * .25, 1)) { return; }
+                const int32 Base = Points.Num();
+                for (const FVector2D& Corner : {A, B, C, D}) { Points.Emplace(Corner, .55); }
+                Triangles.Append({Base, Base + 2, Base + 1, Base, Base + 3, Base + 2});
+            };
+            const FName Socket(*FString::FromInt(I));
+            TArray<FVector2D, TInlineAllocator<4>> Openings;
+            for (const FBreachConnection& Door : Layout.Connections)
+            {
+                if ((Door.A != Chunk.Id || Door.SocketA != Socket) &&
+                    (Door.B != Chunk.Id || Door.SocketB != Socket)) { continue; }
+                const double Center = FVector2D::DotProduct(Door.Opening - Origin, Axis);
+                const double HalfWidth = Door.Size.X * .5 + 15;
+                Openings.Emplace(FMath::Clamp(Center - HalfWidth, 0., Length),
+                    FMath::Clamp(Center + HalfWidth, 0., Length));
+            }
+            Openings.Sort([](const FVector2D& A, const FVector2D& B) { return A.X < B.X; });
+            double Cursor = 0;
+            for (const FVector2D& Gap : Openings)
+            {
+                Paint(Cursor, Gap.X);
+                Cursor = FMath::Max(Cursor, Gap.Y);
+            }
+            Paint(Cursor, Length);
+        }
+    }
+
     struct FMapLighting
     {
         FLinearColor Interior;
@@ -88,7 +196,7 @@ namespace
 
     // Subterrâneo, militar ao amanhecer, industrial âmbar, hospital nublado,
     // distrito ao entardecer e estação científica de céu frio.
-    const FMapLighting Profiles[] = {
+    const FMapLighting LightingProfiles[] = {
         {{.79f,.88f,1}, {1,1,1},             {1,1,1},           -24, 0,  1},
         {{.83f,.90f,1}, {.72f,.85f,1},      {.87f,.94f,1},     -12, 22, 1.5f},
         {{1,.83f,.64f}, {1,.73f,.47f},      {1,.68f,.38f},     -14, 31, 3.2f},
@@ -124,10 +232,8 @@ UStaticMeshComponent* ABreachGameState::AddEnvironmentSkin(UStaticMeshComponent&
 void ABreachGameState::AssemblePolygonalLayout()
 {
     const bool bRender = GetNetMode() != NM_DedicatedServer;
-    UMaterialInterface* RustSteel = bRender ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Breach/FreeAssets/Materials/M_RustSteel.M_RustSteel"), nullptr, LOAD_NoWarn) : nullptr;
     TMap<FString, UStaticMesh*> Meshes;
-    TMap<UStaticMesh*, UInstancedStaticMeshComponent*> Batches;
+    TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Batches;
     const auto Decor = [&](const FString& Path, const FVector& Position, const FVector& Size, double Yaw)
     {
         UStaticMesh*& Mesh = Meshes.FindOrAdd(Path);
@@ -136,20 +242,17 @@ void ABreachGameState::AssemblePolygonalLayout()
             Mesh = LoadEnvironmentMesh(Path);
             if (!Mesh) { return; }
         }
-        UInstancedStaticMeshComponent*& Batch = Batches.FindOrAdd(Mesh);
+        UHierarchicalInstancedStaticMeshComponent*& Batch = Batches.FindOrAdd(Mesh);
         if (!Batch)
         {
-            Batch = NewObject<UInstancedStaticMeshComponent>(this);
+            Batch = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+            Batch->bAutoRebuildTreeOnInstanceChanges = false;
             Batch->SetupAttachment(GetRootComponent());
             Batch->SetStaticMesh(Mesh);
             Batch->SetCollisionProfileName(TEXT("NoCollision"));
             Batch->SetCanEverAffectNavigation(false);
             Batch->SetCullDistances(9500, 14500);
-            if (RustSteel && (Path.Contains(TEXT("WallAstra")) || Path.Contains(TEXT("WallBand"))))
-            {
-                Batch->SetMaterial(0, RustSteel);
-            }
-            else if (BlockMaterial) { Batch->SetMaterial(0, BlockMaterial); }
+            if (BlockMaterial) { Batch->SetMaterial(0, BlockMaterial); }
             Batch->RegisterComponent();
             if (auto* Material = Batch->CreateDynamicMaterialInstance(0))
             {
@@ -166,11 +269,9 @@ void ABreachGameState::AssemblePolygonalLayout()
         const FQuat Rotation(FVector::UpVector, Yaw);
         Batch->AddInstance(FTransform(Rotation, Position - Rotation.RotateVector(Bounds.Origin * Scale), Scale));
     };
-    UMaterialInterface* TreadSteel = bRender ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Breach/FreeAssets/Materials/M_TreadSteel.M_TreadSteel"), nullptr, LOAD_NoWarn) : nullptr;
     UMaterialInterface* Concrete = bRender ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Breach/Environment/Materials/Master/M_ConcreteFloor.M_ConcreteFloor"), nullptr, LOAD_NoWarn) : nullptr;
-    const auto& Lighting = Profiles[FMath::Clamp(Layout.Profile, 0, int32(UE_ARRAY_COUNT(Profiles))-1)];
+    const auto& Lighting = LightingProfiles[FMath::Clamp(Layout.Profile, 0, int32(UE_ARRAY_COUNT(LightingProfiles))-1)];
     if (bRender)
     {
         auto* Exposure = NewObject<UPostProcessComponent>(this);
@@ -216,7 +317,7 @@ void ABreachGameState::AssemblePolygonalLayout()
             Sun->RegisterComponent();
         }
     }
-    const auto Surface = [this, Concrete, TreadSteel](const FBreachChunk& Chunk, int32 Z, bool bFloor, const FLinearColor& Tint)
+    const auto Surface = [this, Concrete](const FBreachChunk& Chunk, int32 Z, bool bFloor, const FLinearColor& Tint)
     {
         TArray<int32> Triangles;
         if (!BreachMapV2::Triangulate(Chunk.Outline, Triangles)) { return; }
@@ -226,6 +327,7 @@ void ABreachGameState::AssemblePolygonalLayout()
         }
         auto* Mesh = NewObject<UProceduralMeshComponent>(this);
         Mesh->SetupAttachment(GetRootComponent());
+        Mesh->bUseAsOccluder = true;
         Mesh->SetCanEverAffectNavigation(bFloor && HasAuthority());
         Mesh->bCastShadowAsTwoSided = !bFloor;
         Mesh->bUseComplexAsSimpleCollision = true;
@@ -261,11 +363,7 @@ void ABreachGameState::AssemblePolygonalLayout()
         }
         Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, {}, {}, bFloor);
         Mesh->RegisterComponent();
-        if (TreadSteel && bFloor && (Chunk.Coverage == 3 || Chunk.Room == TEXT("S20") || Chunk.Room == TEXT("S21")))
-        {
-            Mesh->SetMaterial(0, TreadSteel);
-        }
-        else if (Concrete && bFloor && Chunk.Coverage != 1)
+        if (Concrete && bFloor && Chunk.Coverage != 1)
         {
             Mesh->SetMaterial(0, Concrete);
         }
@@ -279,14 +377,17 @@ void ABreachGameState::AssemblePolygonalLayout()
         }
     };
 
+    TArray<FVector> MarkingPoints;
+    TArray<int32> MarkingTriangles;
     for (const FBreachChunk& Chunk : Layout.Chunks)
     {
         const bool bOutdoor = Chunk.Coverage == 1;
         const int32 Ceiling = Chunk.CeilingHeight > 0 ? Chunk.CeilingHeight : Layout.FloorHeight;
         const float Tone = 1.0f - Chunk.Degradation * .10f;
         const FLinearColor Base = bOutdoor ? FLinearColor(.12f, .13f, .115f) :
-            BreachBrand::Gunmetal * (4.1f + .55f * Chunk.MaterialVariant);
+            FLinearColor(.29f, .30f, .31f);
         Surface(Chunk, 0, true, Base * Tone);
+        if (!bOutdoor && bRender && BlockMaterial) { AddFloorMarkings(Chunk, Layout, MarkingPoints, MarkingTriangles); }
         if (!bOutdoor && bRender) { Surface(Chunk, Ceiling, false, BreachBrand::Gunmetal * 4); }
         if (bRender)
         {
@@ -392,6 +493,21 @@ void ABreachGameState::AssemblePolygonalLayout()
             }
         }
     }
+    if (!MarkingPoints.IsEmpty())
+    {
+        auto* Paint = NewObject<UProceduralMeshComponent>(this);
+        Paint->SetupAttachment(GetRootComponent());
+        Paint->SetCollisionProfileName(TEXT("NoCollision"));
+        Paint->SetCanEverAffectNavigation(false);
+        Paint->SetCastShadow(false);
+        TArray<FVector> Normals;
+        Normals.Init(FVector::UpVector, MarkingPoints.Num());
+        Paint->CreateMeshSection_LinearColor(0, MarkingPoints, MarkingTriangles, Normals, {}, {}, {}, false);
+        auto* Material = UMaterialInstanceDynamic::Create(BlockMaterial, Paint);
+        Material->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(FColor(0xDF, 0xAD, 0x31)));
+        Paint->SetMaterial(0, Material);
+        Paint->RegisterComponent();
+    }
     const auto Beam = [this](FVector2D From, FVector2D To, double Bottom, double Height, double Thickness,
         const FLinearColor& Color)
     {
@@ -401,26 +517,32 @@ void ABreachGameState::AssemblePolygonalLayout()
         Part->SetRelativeRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y,D.X)), 0));
         return Part;
     };
+    TMap<int32, FConcreteWallMesh> ConcreteWalls;
     for (const FBreachWallSpan& Wall : Layout.Walls)
     {
         const FBreachChunk& Chunk = Layout.Chunks[Wall.Chunk];
         const FLinearColor Tone = Wall.bWindow ? FLinearColor(.09, .19, .23) :
             BreachBrand::Gunmetal * (6.3f - .65f * Chunk.Degradation);
         auto* Backing = Beam(Wall.From, Wall.To, Wall.Bottom, Wall.Height, Wall.bWindow ? 10 : 22, Tone);
-        if (RustSteel && !Wall.bWindow) { Backing->SetMaterial(0, RustSteel); }
+        Backing->bUseAsOccluder = !Wall.bWindow;
+        if (Concrete && !Wall.bWindow)
+        {
+            ConcreteWalls.FindOrAdd(Wall.Chunk).AddWall(Wall, 22);
+            Backing->SetHiddenInGame(true);
+        }
         if (bRender && Wall.Height > 85)
         {
             const FVector2D D = Wall.To - Wall.From;
             const double Length = D.Size();
-            const int32 Count = FMath::Clamp(FMath::CeilToInt(Length / 420.0), 1, 16);
-            const TCHAR* Panel = Wall.bWindow ? TEXT("Architecture/Walls/WallWindow_Straight") :
-                FMath::Abs(Chunk.MaterialVariant) % 2 ? TEXT("Architecture/Walls/WallBand_Straight") :
-                TEXT("Architecture/Walls/WallAstra_Straight");
-            for (int32 I = 0; I < Count; ++I)
+            if (Wall.bWindow)
             {
-                Decor(Panel, FVector(Wall.From + D * ((I + .5) / Count), Wall.Bottom + Wall.Height * .5),
-                    FVector(Length / Count, Wall.bWindow ? 12 : 29, Wall.Height),
-                    FMath::Atan2(D.Y, D.X));
+                const int32 Count = FMath::Clamp(FMath::CeilToInt(Length / 420.0), 1, 16);
+                for (int32 I = 0; I < Count; ++I)
+                {
+                    Decor(TEXT("Architecture/Walls/WallWindow_Straight"),
+                        FVector(Wall.From + D * ((I + .5) / Count), Wall.Bottom + Wall.Height * .5),
+                        FVector(Length / Count, 12, Wall.Height), FMath::Atan2(D.Y, D.X));
+                }
             }
             if (!Wall.bWindow && Wall.Bottom == 0 && Length >= 350 && Wall.Height >= 240)
             {
@@ -430,6 +552,22 @@ void ABreachGameState::AssemblePolygonalLayout()
                     FMath::Atan2(D.Y, D.X));
             }
         }
+    }
+    for (const auto& Pair : ConcreteWalls)
+    {
+        const FConcreteWallMesh& Data = Pair.Value;
+        auto* Mesh = NewObject<UProceduralMeshComponent>(this);
+        Mesh->SetupAttachment(GetRootComponent());
+        Mesh->SetCollisionProfileName(TEXT("NoCollision"));
+        Mesh->SetCanEverAffectNavigation(false);
+        Mesh->bUseAsOccluder = true;
+        Mesh->CreateMeshSection_LinearColor(0, Data.Points, Data.Triangles, Data.Normals, Data.UVs, {}, Data.Tangents, false);
+        Mesh->SetMaterial(0, Concrete);
+        Mesh->RegisterComponent();
+    }
+    for (const auto& Batch : Batches)
+    {
+        Batch.Value->BuildTreeIfOutdated(true, true);
     }
     for (int32 Index = 0; Index < Layout.Connections.Num(); ++Index)
     {

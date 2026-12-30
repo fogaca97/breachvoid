@@ -1,4 +1,5 @@
 #include "BreachInventory.h"
+#include "BreachSurvival.h"
 
 #include "BreachBrand.h"
 #include "BreachVisuals.h"
@@ -69,6 +70,8 @@ namespace
         {EKind::ExplosiveAmmo, TEXT("Munição explosiva"), EShape::Box, 3, 3},
         {EKind::Spotlight, TEXT("Cordão da Sorte"), EShape::Cylinder, 6},
         {EKind::AmmoCrate, TEXT("Caixa de munição")},
+        {EKind::RepairKit, TEXT("Kit universal de reparo"), EShape::Box},
+        {EKind::Grenade, TEXT("Granada"), EShape::Sphere, 0, 1},
     };
 
     const FItemDefinition& Definition(EKind Kind)
@@ -132,15 +135,19 @@ TArray<BreachItems::FCatalogEntry> BreachItems::GetCatalog()
 }
 
 EBreachItemKind BreachItems::DrawSupply(FRandomStream& Random, bool bAllowEmpty, EBreachLootBox Box,
-    EBreachItemKind Excluded)
+    EBreachItemKind Excluded, bool bSurvival)
 {
-    const auto Weight = [bAllowEmpty, Box, Excluded](const FItemDefinition& Entry)
+    const auto Weight = [bAllowEmpty, Box, Excluded, bSurvival](const FItemDefinition& Entry)
     {
         const bool bAmmo = CanonicalAmmo(Entry.Kind) != EKind::Empty;
         if ((Entry.Kind == EKind::Empty && (!bAllowEmpty || Box != EBreachLootBox::Miscellaneous)) ||
             (Excluded != EKind::Empty && Entry.Kind == Excluded) ||
             (Box == EBreachLootBox::Weapon && Entry.Kind != EKind::Weapon) ||
             (Box == EBreachLootBox::Item && (bAmmo || Entry.Kind == EKind::Weapon))) { return 0; }
+        if (Entry.Kind==EKind::RepairKit)
+        { return bSurvival ? FMath::Clamp(GetDefault<UBreachSurvivalSettings>()->RepairWeight,0,100)*2 : 0; }
+        if (Entry.Kind==EKind::Grenade) { return bSurvival ? 6 : 0; }
+        if (bSurvival && bAmmo) { return 0; }
         return Entry.LootWeight * (bAmmo ? 1 : 2);
     };
     int32 Total = 0;
@@ -156,6 +163,15 @@ EBreachItemKind BreachItems::DrawSupply(FRandomStream& Random, bool bAllowEmpty,
         if (Roll <= 0) { return Entry.Kind; }
     }
     return EKind::Empty;
+}
+
+FString FBreachItem::ConditionText() const
+{
+    const auto* Entry=BreachMatch::WeaponAt(Weapon);
+    if (Kind!=EBreachItemKind::Weapon || !Entry) { return {}; }
+    const int32 Max=BreachSurvival::MaxWear(*Entry);
+    return Max<0 ? FString(TEXT("Indestrutível")) : Durability==0 ? FString(TEXT("Quebrada")) :
+        FString::Printf(TEXT("%d%%"),FMath::CeilToInt32(100.0*(Durability<0 ? Max : Durability)/Max));
 }
 
 FBreachItem FBreachItem::Make(EBreachItemKind Kind, int32 Weapon, int32 LoadedAmmo)

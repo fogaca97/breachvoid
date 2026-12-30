@@ -1,5 +1,6 @@
 #include "BreachMenuWidget.h"
 #include "../BreachBrand.h"
+#include "../BreachSession.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "BreachMenuMode.h"
@@ -246,7 +247,9 @@ void UBreachMenuWidget::BuildPage(EPage Page)
     }
     else if (Page == EPage::Home && bPauseContext)
     {
-        Panel->AddChildToVerticalBox(AddText(TEXT("Pausa"), 25, TEXT("BoldCondensed"), White))
+        const auto* State = GetWorld()->GetGameState<ABreachGameState>();
+        Panel->AddChildToVerticalBox(AddText(State && State->bSurvival ? TEXT("Pausa · Sobrevivência") :
+            TEXT("Pausa · Clássico"), 25, TEXT("BoldCondensed"), White))
             ->SetPadding(FMargin(0, 0, 0, 12));
         PrimaryRow = Buttons.Num();
         AddRow(TEXT("Continuar"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, Resume), INDEX_NONE, FString(), TEXT("→"));
