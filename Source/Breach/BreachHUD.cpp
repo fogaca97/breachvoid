@@ -4,6 +4,7 @@
 
 #include "BreachBrand.h"
 #include "BreachLootBoxes.h"
+#include "BreachMapV2.h"
 #include "BreachVisuals.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerInput.h"
@@ -12,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 
 void ABreachHUD::DrawHUD()
 {
@@ -98,7 +100,7 @@ void ABreachHUD::DrawHUD()
         const float Bottom = Height - Inset;
         Rect(Left, Top, Right - Left, Bottom - Top, Surface);
         Rect(Left, Top, Right - Left, 2, HazardGold);
-        Label(TEXT("MAPA"), Left + 20, Top + 14, 22, SteelWhite);
+        Label(TEXT("MAPA TÁTICO"), Left + 20, Top + 14, 22, SteelWhite);
         Label(TEXT("M / Caps Lock  Fechar"), Right - 192, Top + 17, 15, SteelWhite);
 
         const FVector Here = Player->GetActorLocation();
@@ -107,18 +109,25 @@ void ABreachHUD::DrawHUD()
         const auto* Target = State->Layout.Markers.IsValidIndex(MarkerId) ? &State->Layout.Markers[MarkerId] : nullptr;
         const bool bHasTarget = Op ? Op->bHasPin : Target != nullptr;
         const FVector TargetPosition = Op ? Op->Pin : Target ? Target->Position : FVector::ZeroVector;
-        Label(bHasTarget ? FString::Printf(TEXT("%s  ·  %.0f m"), *ObjectiveText,
-            FVector::Dist2D(Here, TargetPosition) / 100.0) : ObjectiveText,
-            Left + 20, Top + 46, 18, bWon ? OperationalGreen : HazardGold);
+        const FString ObjectiveLine = bHasTarget ? FString::Printf(TEXT("%s  ·  %.0f m"), *ObjectiveText,
+            FVector::Dist2D(Here, TargetPosition) / 100.0) : ObjectiveText;
+        const float ObjectiveSize = FMath::Min(18.f, 18.f*(Right-Left-40)/FMath::Max(1.f,Measure(ObjectiveLine,18)));
+        Label(ObjectiveLine, Left + 20, Top + 46, ObjectiveSize, bWon ? OperationalGreen : HazardGold);
+        Rect(Left+20,Top+78,Right-Left-40,Bottom-Top-124,FLinearColor(.018f,.025f,.030f));
 
-        TArray<TArray<FVector2D, TInlineAllocator<8>>> Outlines;
+        struct FMapRoom
+        {
+            const FBreachChunk* Chunk;
+            TArray<FVector2D> Outline;
+        };
+        TArray<FMapRoom> Rooms;
         FBox2D Bounds(ForceInit);
         Bounds += FVector2D(Here);
         if (bHasTarget) { Bounds += FVector2D(TargetPosition); }
         for (const FBreachChunk& Chunk : State->Layout.Chunks)
         {
             if (!State->Zones.IsValidIndex(Chunk.Zone) || !State->Zones[Chunk.Zone].bAccessible) { continue; }
-            auto& Outline = Outlines.AddDefaulted_GetRef();
+            auto& Outline = Rooms.Add_GetRef({&Chunk,{}}).Outline;
             if (State->Layout.IsPolygonal()) { Outline.Append(Chunk.Outline); }
             else
             {
@@ -138,14 +147,91 @@ void ABreachHUD::DrawHUD()
             const FVector2D Delta = P - Bounds.GetCenter();
             return Center + FVector2D(Delta.X, -Delta.Y) * Zoom;
         };
-        for (const auto& Outline : Outlines)
+        const auto Line = [&](const FVector2D& A,const FVector2D& B,const FLinearColor& Color,float Thickness=1.f)
         {
+            DrawLine(A.X*Scale,A.Y*Scale,B.X*Scale,B.Y*Scale,Color,Thickness*Scale);
+        };
+        const FVector2D North(Right-43,Top+110);
+        Label(TEXT("N"),North.X-4,North.Y-23,13,SteelWhite);
+        Line(North+FVector2D(0,9),North-FVector2D(0,7),SteelWhite);
+        Line(North-FVector2D(0,7),North+FVector2D(-4,-2),SteelWhite);
+        Line(North-FVector2D(0,7),North+FVector2D(4,-2),SteelWhite);
+        const auto Triangle = [&](TArray<FCanvasUVTri>& List,const FVector2D& A,const FVector2D& B,
+            const FVector2D& C,const FLinearColor& Color)
+        {
+            auto& Tri = List.AddDefaulted_GetRef();
+            Tri.V0_Pos=A*Scale; Tri.V1_Pos=B*Scale; Tri.V2_Pos=C*Scale;
+            Tri.V0_UV=Tri.V1_UV=Tri.V2_UV=FVector2D::ZeroVector;
+            Tri.V0_Color=Tri.V1_Color=Tri.V2_Color=Color;
+        };
+        const FLinearColor PlayerColor(.46f,.92f,.73f);
+        const FLinearColor TeamColor(.36f,.72f,.94f);
+        const FLinearColor LockedColor(.78f,.35f,.27f);
+        TArray<FCanvasUVTri> Floors;
+        TArray<int32> Indices;
+        for (const FMapRoom& Room : Rooms)
+        {
+            Indices.Reset();
+            if (!BreachMapV2::Triangulate(Room.Outline,Indices)) { continue; }
+            const auto& Status=State->Zones[Room.Chunk->Zone];
+            const FVector2D P(Here);
+            bool bHere=false;
+            for (int32 I=0; I<Indices.Num() && !bHere; I+=3)
+            {
+                const auto& A=Room.Outline[Indices[I]];
+                const auto& B=Room.Outline[Indices[I+1]];
+                const auto& C=Room.Outline[Indices[I+2]];
+                const double X=FVector2D::CrossProduct(B-A,P-A), Y=FVector2D::CrossProduct(C-B,P-B),
+                    Z=FVector2D::CrossProduct(A-C,P-C);
+                bHere=(X>=0 && Y>=0 && Z>=0) || (X<=0 && Y<=0 && Z<=0);
+            }
+            const FLinearColor Fill = bHere ? FLinearColor(.080f,.202f,.167f) :
+                Status.Discovery!=EBreachDiscovery::Discovered ? FLinearColor(.039f,.052f,.060f) :
+                Room.Chunk->Corridor.IsEmpty() ? FLinearColor(.074f,.119f,.147f) : FLinearColor(.052f,.084f,.105f);
+            for (int32 I=0; I<Indices.Num(); I+=3)
+            {
+                Triangle(Floors,Plot(Room.Outline[Indices[I]]),Plot(Room.Outline[Indices[I+1]]),
+                    Plot(Room.Outline[Indices[I+2]]),Fill);
+            }
+        }
+        Canvas->K2_DrawTriangle(nullptr,MoveTemp(Floors));
+        for (const FMapRoom& Room : Rooms)
+        {
+            const auto& Outline = Room.Outline;
             for (int32 I = 0; I < Outline.Num(); ++I)
             {
                 const auto A = Plot(Outline[I]);
                 const auto B = Plot(Outline[(I + 1) % Outline.Num()]);
-                DrawLine(A.X * Scale, A.Y * Scale, B.X * Scale, B.Y * Scale, SteelWhite.CopyWithNewOpacity(.55f), Scale);
+                Line(A,B,FLinearColor(.24f,.34f,.38f));
             }
+        }
+        if (State->Layout.IsPolygonal())
+        {
+            for (int32 Index=0; Index<State->Layout.Connections.Num(); ++Index)
+            {
+                if (!State->Doors.IsValidIndex(Index)) { continue; }
+                const auto& Door=State->Layout.Connections[Index];
+                const bool bVisible= (State->Zones.IsValidIndex(Door.A) && State->Zones[Door.A].bAccessible) ||
+                    (State->Zones.IsValidIndex(Door.B) && State->Zones[Door.B].bAccessible);
+                if (!bVisible || Door.Tangent.IsNearlyZero()) { continue; }
+                const FVector2D Mark=Plot(Door.Opening);
+                const FVector2D Tangent(Door.Tangent.X,-Door.Tangent.Y);
+                const FVector2D Half=Tangent.GetSafeNormal()*FMath::Clamp(Door.Size.X*Zoom*.5,2.,7.);
+                const auto DoorState=State->Doors[Index];
+                const FLinearColor Color=DoorState==EBreachDoorState::Open ? PlayerColor :
+                    DoorState==EBreachDoorState::Locked ? LockedColor : HazardGold;
+                Line(Mark-Half,Mark+Half,CarbonBlack,5);
+                Line(Mark-Half,Mark+Half,Color,2.5f);
+            }
+        }
+        for (const APlayerState* Teammate : State->PlayerArray)
+        {
+            const auto* Ally=Teammate ? Cast<ABreachPlayer>(Teammate->GetPawn()) : nullptr;
+            if (!Ally || Ally==Player || Ally->GetHealth()<=0) { continue; }
+            const FVector2D Dot=Plot(FVector2D(Ally->GetActorLocation()));
+            if (Dot.X<Left+24 || Dot.X>Right-24 || Dot.Y<Top+82 || Dot.Y>Bottom-50) { continue; }
+            Rect(Dot.X-4,Dot.Y-4,8,8,CarbonBlack);
+            Rect(Dot.X-2,Dot.Y-2,4,4,TeamColor);
         }
         if (bHasTarget)
         {
@@ -156,11 +242,30 @@ void ABreachHUD::DrawHUD()
         const auto Me = Plot(FVector2D(Here));
         const FVector Facing = Player->GetViewRotation().Vector();
         const FVector2D Direction = FVector2D(Facing.X, -Facing.Y).GetSafeNormal();
-        Rect(Me.X - 3, Me.Y - 3, 6, 6, OperationalGreen);
-        const auto Tip = Me + Direction * 13;
-        DrawLine(Me.X * Scale, Me.Y * Scale, Tip.X * Scale, Tip.Y * Scale, OperationalGreen, 2 * Scale);
-        Label(TEXT("■ Você"), Left + 20, Bottom - 30, 16, OperationalGreen);
-        Label(TEXT("■ Objetivo"), Left + 113, Bottom - 30, 16, HazardGold);
+        const FVector2D Side(-Direction.Y,Direction.X);
+        const FVector2D Tip=Me+Direction*13, Tail=Me-Direction*7;
+        TArray<FCanvasUVTri> Arrow;
+        Triangle(Arrow,Tip,Tail+Side*7,Tail-Side*7,PlayerColor);
+        Canvas->K2_DrawTriangle(nullptr,MoveTemp(Arrow));
+        Line(Tip,Tail+Side*7,CarbonBlack,1.4f);
+        Line(Tail+Side*7,Tail-Side*7,CarbonBlack,1.4f);
+        Line(Tail-Side*7,Tip,CarbonBlack,1.4f);
+        Label(TEXT("Você"), Left+22, Bottom-29, 15, PlayerColor);
+        Label(TEXT("Equipe"), Left+82, Bottom-29, 15, TeamColor);
+        Label(TEXT("Objetivo"), Left+155, Bottom-29, 15, HazardGold);
+        Label(TEXT("Porta trancada"), Left+244, Bottom-29, 15, LockedColor);
+        int32 Meters=1;
+        for (const int32 Step : {2,5,10,25,50,100,250})
+        {
+            if (Step*100.*Zoom>90.) { break; }
+            Meters=Step;
+        }
+        const float BarLength=static_cast<float>(Meters*100.*Zoom);
+        const float BarEnd=Right-88;
+        Rect(BarEnd-BarLength,Bottom-22,BarLength,2,SteelWhite);
+        Rect(BarEnd-BarLength,Bottom-25,2,8,SteelWhite);
+        Rect(BarEnd-2,Bottom-25,2,8,SteelWhite);
+        Label(FString::Printf(TEXT("%d m"),Meters),BarEnd+8,Bottom-29,14,SteelWhite);
         return;
     }
     const float ObjectiveWidth = Op ? 375 : 294;

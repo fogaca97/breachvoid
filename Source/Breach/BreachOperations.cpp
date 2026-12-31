@@ -655,7 +655,7 @@ void ABreachOperation::Interact(ABreachPlayer& Player,ABreachOperationTarget& Ta
                 if (!SealPerimeter(Error)) { Reject(*Error); return; }
             }
             bStoppedSpawns=true; Phase=1; Target.Resolve();
-            Mode->Encounters={}; Mode->Hordes={};
+            Mode->Hordes={};
             State->RoundState=EBreachRoundState::Disabled;
             Alert=SealedDoors.IsEmpty() ? TEXT("Entrada de infectados interrompida · sem acesso externo isolável") :
                 FString::Printf(TEXT("%d acessos externos selados · entrada interrompida"),SealedDoors.Num());

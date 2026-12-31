@@ -219,18 +219,19 @@ void ABreachPlayer::Tick(float DeltaSeconds)
 
     const float WeaponKick = VisualRecoil;
     const float SideKick=VisualRecoilSide;
-    VisualRecoil *= FMath::Exp(-11.f * DeltaSeconds);
-    VisualRecoilSide *= FMath::Exp(-14.f * DeltaSeconds);
+    VisualRecoil *= FMath::Exp(-(CameraRecoil>.01f ? 7.8f : 11.f)*DeltaSeconds);
+    VisualRecoilSide *= FMath::Exp(-9.5f * DeltaSeconds);
     Camera->ClearAdditiveOffset();
     if (CameraRecoil > .01f && ShotCameraMotion > 0.f)
     {
         const float Kick = CameraRecoil * FMath::Clamp(ShotCameraMotion, 0.f, 1.f);
-        const float Shake = FMath::Cos(ShotRecoilAge * 84.f) * Kick * ShotRecoilSide;
-        Camera->AddAdditiveOffset(FTransform(FRotator(1.15f * Kick, .52f * Shake, .68f * Shake),
-            FVector(-2.1f * Kick, .72f * Shake, .38f * Kick)), 0.f);
+        const float Side = SideKick*ShotCameraMotion;
+        const float Shake = FMath::Cos(ShotRecoilAge * 76.f)*Kick*ShotRecoilSide;
+        Camera->AddAdditiveOffset(FTransform(FRotator(2.1f*Kick, 1.35f*Side+.42f*Shake, .65f*Side+.35f*Shake),
+            FVector(-3.f*Kick, .9f*Side, .55f*Kick)), 0.f);
     }
     ShotRecoilAge += DeltaSeconds;
-    CameraRecoil *= FMath::Exp(-19.f * DeltaSeconds);
+    CameraRecoil *= FMath::Exp(-12.f * DeltaSeconds);
     const float ReloadPose = bReloading ? FMath::Sin(PI * GetReloadProgress()) : 0;
     const FVector Eye = Camera->GetComponentLocation();
     const FTransform View = Camera->GetComponentTransform();
@@ -858,16 +859,16 @@ void ABreachPlayer::ClientFeedback_Implementation(const FString& Message, bool b
         if (Weapon && Weapon->Capacity > 0)
         {
             const float Weight = ShotWeight(*Weapon);
-            constexpr float Pattern[]={.48f,.83f,-.39f,-.76f,.25f,-.48f,.68f,-.24f};
-            if (ShotRecoilAge>.36f) { RecoilPatternIndex=0; }
+            constexpr float Pattern[]={.72f,.93f,.42f,-.48f,-.84f,-.53f,.30f,-.36f};
             const float Side=Pattern[RecoilPatternIndex];
             RecoilPatternIndex=(RecoilPatternIndex+1)%UE_ARRAY_COUNT(Pattern);
             using Family=BreachMatch::EAmmoFamily;
-            const float Horizontal=Weapon->AmmoFamily==Family::Shell ? 1.04f :
-                Weapon->AmmoFamily==Family::Heavy ? .57f : Weapon->bAutomatic ? 1.f : .72f;
-            VisualRecoil = FMath::Min(1.6f, VisualRecoil * .45f + Weight);
-            VisualRecoilSide=FMath::Clamp(VisualRecoilSide*.56f+Side*Horizontal*Weight,-1.4f,1.4f);
-            CameraRecoil = FMath::Min(1.35f, CameraRecoil * .35f + Weight);
+            const float Horizontal=Weapon->AmmoFamily==Family::Shell ? 1.23f :
+                Weapon->AmmoFamily==Family::Heavy ? .95f : Weapon->bAutomatic ? 1.25f : .86f;
+            const float Carry = Weapon->bAutomatic ? .88f : .52f;
+            VisualRecoil = FMath::Min(2.15f, VisualRecoil*Carry+1.32f*Weight);
+            VisualRecoilSide=FMath::Clamp(VisualRecoilSide*.76f+Side*Horizontal*Weight,-1.75f,1.75f);
+            CameraRecoil = FMath::Min(1.9f,CameraRecoil*Carry+1.14f*Weight);
             ShotRecoilAge = 0.f;
             ShotRecoilSide=Side;
         }

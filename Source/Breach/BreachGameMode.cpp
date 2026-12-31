@@ -538,7 +538,10 @@ void ABreachGameMode::Tick(float DeltaSeconds)
         }
         else
         {
-            State->Zones[Opening.Destination].bAccessible = true;
+            auto& Zone = State->Zones[Opening.Destination];
+            Zone.bAccessible = true;
+            Zone.Discovery = EBreachDiscovery::Discovered;
+            Zone.Encounter = EBreachEncounterState::Resolved;
             State->SetDoor(Opening.Door, EBreachDoorState::Open);
         }
         OpeningDoors.RemoveAt(Index);
@@ -569,7 +572,6 @@ void ABreachGameMode::Tick(float DeltaSeconds)
     if (State->Operation) { State->Operation->Advance(Now, Players); }
     if (!State->Operation || !State->Operation->SuppressSpawns())
     {
-        Encounters.Tick(*State, *RuntimeConfig, Spawns, Players, Now);
         Hordes.Tick(SessionSeed, *State, *RuntimeConfig, Spawns, Players, Now);
     }
     State->ActiveEnemies = Spawns.CountAlive();
@@ -664,11 +666,6 @@ void ABreachGameMode::AttemptDoor(ABreachPlayer& Player, int32 Id)
 
     const double FinishAt = State->GetServerWorldTimeSeconds() + FMath::Clamp(RuntimeConfig->DoorOpenTime, 0.1f, 10.0f);
     State->SetDoor(Id, EBreachDoorState::Opening, FinishAt);
-    if ((!State->bSurvival || !State->Zones[Destination].bAccessible) &&
-        (!State->Operation || !State->Operation->SuppressSpawns()))
-    {
-        Encounters.Reserve(Destination, SessionSeed, *State, *RuntimeConfig, Spawns);
-    }
     OpeningDoors.Add({Id, Destination, FinishAt});
     Player.ClientFeedback(Price > 0 ? FString::Printf(TEXT("Porta comprada · −%d moedas"), Price) :
         FString(TEXT("Abrindo porta…")), false);

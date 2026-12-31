@@ -63,36 +63,6 @@ namespace
         {10,4,3},{14,9,0},{2,9,7},{3,0,7},{0,3,1},
     };
 
-    constexpr uint32 RoomBit(int32 Sector) { return 1u << (Sector-1); }
-
-    struct FImportedFurniture
-    {
-        uint32 Sectors;
-        FEnvironmentProp Prop;
-    };
-
-    const FImportedFurniture ImportedFurniture[] = {
-        {RoomBit(5), {TEXT("/Game/Bedroom_Demo/Meshes/Retro_Bedroom_Bed"), {205,100,82}, 4, false}},
-        {RoomBit(1)|RoomBit(5), {TEXT("/Game/Bedroom_Demo/Meshes/Retro_Bedroom_Desk_01"), {130,65,80}, 4, false}},
-        {RoomBit(13), {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Desk_01"), {170,75,95}, 4, false}},
-        {RoomBit(13)|RoomBit(22), {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Stool"), {48,48,52}, 4, false}},
-        {RoomBit(16), {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Capsule_01"), {128,128,234}, 4, false}},
-        {RoomBit(12)|RoomBit(22), {TEXT("/Game/Laboratory_1_Demo/Meshes/Retro_laboratory_Medical_Bed_Compact_2"), {198,86,100}, 4, false}},
-        {RoomBit(13)|RoomBit(16), {TEXT("/Game/Laboratory_1_Demo/Meshes/Retro_laboratory_Analyzer_DoubleScreen"), {126,76,144}, 4, true}},
-        {RoomBit(7)|RoomBit(24), {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_table_small_square"), {103,103,79}, 4, false}},
-        {RoomBit(7)|RoomBit(25), {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_bench_short"), {116,47,49}, 4, false}},
-        {RoomBit(7)|RoomBit(24), {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_vendor_snack"), {84,65,178}, 4, true}},
-        {RoomBit(6)|RoomBit(25), {TEXT("/Game/RecreationRoom_Demo/Meshes/CRR_ArcadeMachine_02"), {74,82,171}, 4, true}},
-        {RoomBit(6)|RoomBit(25), {TEXT("/Game/RecreationRoom_Demo/Meshes/CRR_SideTable_01"), {60,58,54}, 4, false}},
-        {RoomBit(11)|RoomBit(19)|RoomBit(20), {TEXT("/Game/ReactorRoom_Demo/Meshes/CRM_Reactor_Generator"), {151,96,98}, 4, false}},
-        {RoomBit(14)|RoomBit(20), {TEXT("/Game/ReactorRoom_Demo/Meshes/CRM_Reactor_FilterUnit"), {104,79,189}, 4, true}},
-        {RoomBit(21), {TEXT("/Game/HangarRoom_Demo/Meshes/Retro_Hangar_Crane_Small_1"), {169,104,169}, 4, false}},
-        {RoomBit(11)|RoomBit(21), {TEXT("/Game/HangarRoom_Demo/Meshes/Retro_Hangar_Fuel_Unit"), {102,69,165}, 4, true}},
-        {RoomBit(8)|RoomBit(9)|RoomBit(10)|RoomBit(12)|RoomBit(17), {TEXT("/Game/StationRoom_Demo/Meshes/CR_Locker_Emergency_Red"), {69,49,171}, 4, true}},
-        {RoomBit(4)|RoomBit(15)|RoomBit(18)|RoomBit(23), {TEXT("/Game/StationRoom_Demo/Meshes/CR_StorageCrate_Large_1"), {89,70,57}, 4, false}},
-        {RoomBit(2)|RoomBit(3)|RoomBit(10), {TEXT("/Game/StationRoom_Demo/Meshes/CR_Table_Small_2"), {100,64,79}, 4, false}},
-    };
-
     const TCHAR* SectorLabels[] = {
         TEXT("ADMINISTRAÇÃO"), TEXT("BRIEFING"), TEXT("RECEPÇÃO"), TEXT("DEPÓSITO"), TEXT("DORMITÓRIO"),
         TEXT("DESCANSO"), TEXT("REFEITÓRIO"), TEXT("SANITÁRIOS"), TEXT("VESTIÁRIO"), TEXT("SEGURANÇA"),
@@ -316,6 +286,8 @@ namespace
             Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Dome->SetCanEverAffectNavigation(false);
             Dome->SetCastShadow(false);
+            Dome->SetAffectDynamicIndirectLighting(false);
+            Dome->SetAffectDistanceFieldLighting(false);
             if (Dome->GetStaticMesh() && Dome->GetStaticMesh()->GetName().StartsWith(TEXT("SM_GoodSky_")) &&
                 Dome->Bounds.SphereRadius > 1. && Dome->Bounds.SphereRadius < MinRadius)
             {
@@ -598,6 +570,9 @@ void ABreachGameState::AssemblePolygonalLayout()
             Sun->SetRelativeRotation(FRotator(Lighting.SunPitch, 35 + Layout.Profile * 41, 0));
             Sun->SetLightColor(Lighting.SunColor);
             Sun->SetIntensity(Lighting.SunLux);
+            // Exterior slabs receive the sun on channel 1. Interior fixtures use channel 0.
+            Sun->SetLightingChannels(false,true,false);
+            Sun->SetIndirectLightingIntensity(0.f);
             Sun->SetCastShadows(true);
             Sun->SetDynamicShadowDistanceMovableLight(16000);
             Sun->SetAtmosphereSunLight(!bGoodSky);
@@ -618,6 +593,10 @@ void ABreachGameState::AssemblePolygonalLayout()
         Mesh->bUseAsOccluder = true;
         Mesh->SetCanEverAffectNavigation(bFloor && HasAuthority());
         Mesh->bCastShadowAsTwoSided = !bFloor;
+        if (bFloor && Chunk.Coverage == 1)
+        {
+            Mesh->SetLightingChannels(true,true,false);
+        }
         Mesh->bUseComplexAsSimpleCollision = true;
         Mesh->SetCollisionProfileName(bFloor ? TEXT("BlockAll") : TEXT("NoCollision"));
         TArray<FVector> Points, Normals;
@@ -1122,18 +1101,10 @@ void ABreachGameState::AssemblePolygonalLayout()
                 }
                 bool bTerminalPlaced = false;
                 bool bPlacedDamagedProp = false;
-                TArray<const FEnvironmentProp*, TInlineAllocator<4>> ThemedProps;
-                for (const auto& Entry : ImportedFurniture)
+                for (int32 Attempt = 0; Room!=14 && Attempt < 96 && Occupied.Num() < Density; ++Attempt)
                 {
-                    if (Entry.Sectors & RoomBit(Room+1)) { ThemedProps.Add(&Entry.Prop); }
-                }
-                const int32 PropTarget = Density + (ThemedProps.IsEmpty() ? 0 : 2);
-                for (int32 Attempt = 0; Room!=14 && Attempt < 96 && Occupied.Num() < PropTarget; ++Attempt)
-                {
-                    const bool bThemed = !ThemedProps.IsEmpty() && Attempt%3 != 2;
                     const bool bPlaceTerminal = !bTerminalPlaced && Attempt < 18 && Props[RoomProps[Room][0]].Fallback;
-                    const auto& Prop = bThemed ? *ThemedProps[(Attempt+Program)%ThemedProps.Num()] :
-                        Props[RoomProps[Room][bPlaceTerminal ? 0 : Random.RandRange(0, 2)]];
+                    const auto& Prop = Props[RoomProps[Room][bPlaceTerminal ? 0 : Random.RandRange(0, 2)]];
                     if (Prop.Fallback && bTerminalPlaced) { continue; }
                     if (Random.RandRange(1, 4) > Prop.Weight) { continue; }
                     const int32 Edge = Attempt < 22 && Composition == 0 ? (AnchorEdge + Attempt % 2) % Chunk.Outline.Num() :
@@ -1152,13 +1123,7 @@ void ABreachGameState::AssemblePolygonalLayout()
                     FVector2D P = FMath::Lerp(A, B, Along);
                     FVector2D Normal(-Direction.Y, Direction.X);
                     if (!FitsOutline(Chunk.Outline, P + Normal * 30, 1)) { Normal *= -1; }
-                    const FVector2D WallPoint=P;
                     P += Normal * (Radius + Random.FRandRange(72.0f, Prop.bWall ? 90.0f : 180.0f));
-                    if (bThemed && !Prop.bWall && !bMobileRoom && !bEmergency && !bOutdoor && Attempt%3==0)
-                    {
-                        const FVector2D Island=FMath::Lerp(WallPoint,Chunk.Interior,Random.FRandRange(.42f,.68f));
-                        if (CanPlace(Island,Radius)) { P=Island; }
-                    }
                     if (!CanPlace(P, Radius)) { continue; }
                     FString Path = FString(Prop.Path);
                     if (!Path.StartsWith(TEXT("/Game/")))

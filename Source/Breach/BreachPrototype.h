@@ -356,7 +356,6 @@ private:
     bool bLegacyMap = false;
     TArray<TWeakObjectPtr<APlayerController>> WaitingPlayers;
     TArray<FOpening> OpeningDoors;
-    FBreachEncounterDirector Encounters;
     FBreachHordeDirector Hordes;
     FBreachSpawnService Spawns;
     int32 WorldSeed = 0;

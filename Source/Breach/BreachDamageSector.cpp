@@ -124,8 +124,8 @@ void Dress(const TArray<FBreachWallSpan>& Walls,const TArray<FBreachConnection>&
             Place(Chamfer,FVector(P+FVector2D(0,Side*Half.Y),Ceiling-6),FVector(Half.X*2+17,19,32),0,Rust);
             for (int32 I=0; I<5; ++I)
             {
-                const FVector2D Edge=P+FVector2D(Side*(Half.X-18),Draw.FRandRange(-Half.Y,Half.Y));
-                Oriented(Chamfer,FVector(Edge,Ceiling-17),FVector(39,16,32),
+                const FVector2D FragmentPosition=P+FVector2D(Side*(Half.X-18),Draw.FRandRange(-Half.Y,Half.Y));
+                Oriented(Chamfer,FVector(FragmentPosition,Ceiling-17),FVector(39,16,32),
                     FRotator(Draw.FRandRange(-45,45),Draw.FRandRange(0,160),0).Quaternion(),Iron);
             }
         }
