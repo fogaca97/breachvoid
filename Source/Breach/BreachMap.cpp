@@ -116,6 +116,17 @@ namespace
             for (int32 Override : Map.Overrides) { Data.Int(Override); }
             Data.Int(Map.Parameters.Num());
             for (int32 Param : Map.Parameters) { Data.Int(Param); }
+            if (Map.GeneratorVersion >= 8)
+            {
+                Data.Int(Map.Architecture); Data.Int(Map.RequestedArchitecture);
+                Data.Int(Map.GenerationPreset); Data.Int(Map.InsertionRoll);
+                Data.Int(Map.ArchitectureOverrides.Num());
+                for (int32 Value : Map.ArchitectureOverrides) { Data.Int(Value); }
+                Data.Int(Map.PlannedDoorMethods.Num());
+                for (uint8 Method : Map.PlannedDoorMethods) { Data.Int(Method); }
+                Data.Int(Map.PlannedCardsByDoor.Num());
+                for (const FVector& Card : Map.PlannedCardsByDoor) { Data.Vector(Card); }
+            }
             Data.Number(Map.AreaM2);
             Data.Int(Map.Wings.Num());
             for (const FBreachMapWing& Wing : Map.Wings)

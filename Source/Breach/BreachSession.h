@@ -7,6 +7,7 @@
 
 class ABreachPlayer;
 class ABreachPickup;
+class ABreachSupplyTerminal;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -47,6 +48,9 @@ public:
     void Tick(float DeltaSeconds) override;
     void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 
+    UPROPERTY(Replicated) TArray<FVector> SceneryExclusions;
+    UPROPERTY(Replicated) TArray<int32> MobileSceneryZones;
+    UPROPERTY(ReplicatedUsing=OnLayout) FIntVector OrbitalDistribution = FIntVector(-2,0,0);
     UPROPERTY(ReplicatedUsing=OnLayout) FBreachMapDescriptor Layout;
     UPROPERTY(ReplicatedUsing=OnDoors, BlueprintReadOnly, Category="Map") TArray<EBreachDoorState> Doors;
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Map") TArray<FBreachZoneStatus> Zones;
@@ -72,8 +76,10 @@ public:
     bool SpendCoins(int32 Price);
     bool PayForDoor();
     void IgnoreDoorForRoute(int32 Door, FCollisionQueryParams& Query) const;
+    void ConfigureInfectedDoorTraversal(ABreachInfected& Enemy) const;
     bool DoorwayOccupied(int32 Door) const;
     UFUNCTION(NetMulticast, Unreliable) void MulticastLootSound(FVector_NetQuantize Location);
+    void PlaySupplyCycle(int32 Marker);
     FBox MapBounds() const;
     bool FindInteraction(const ABreachPlayer& Player, int32& DoorId, int32& MarkerId, ABreachPickup*& Pickup,
         class ABreachOperationTarget** Objective = nullptr) const;
@@ -87,6 +93,7 @@ private:
     UStaticMeshComponent* AddBlock(const FVector& Position, const FVector& Dimensions, const FLinearColor& Color);
     UStaticMeshComponent* AddEnvironmentSkin(UStaticMeshComponent& Block, const TCHAR* Asset, const FVector& Size);
     void ApplyDoorAppearance(int32 Id);
+    void RefreshSupplyTerminals();
 
     UPROPERTY() TObjectPtr<UStaticMesh> Cube;
     UPROPERTY() TObjectPtr<UMaterialInterface> BlockMaterial;
@@ -97,6 +104,8 @@ private:
     TSet<int32> PlayedDoorSounds;
     UPROPERTY(ReplicatedUsing=OnDoors) TArray<FVector2D> DoorAnimationTimes;
     UPROPERTY() TMap<int32, TObjectPtr<UStaticMeshComponent>> MarkerMeshes;
+    UPROPERTY() TMap<int32, TObjectPtr<ABreachSupplyTerminal>> SupplyTerminals;
+    FTimerHandle SupplyRefreshTimer;
     FString BuiltHash;
 };
 
@@ -120,7 +129,7 @@ struct FBreachSpawnPlan
     int32 Zone = INDEX_NONE;
     TArray<FBreachSpawnRequest> Pending;
     double RetryAt = 0;
-    bool bSearchedForSafeSpawn = false;
+    int32 Spawned = 0;
 };
 
 struct FBreachEnemyRecord
@@ -151,6 +160,9 @@ private:
     TSet<int32> ActiveRecords;
     double NextSpawnAt = 0;
     int32 LastMarker = INDEX_NONE;
+    int32 LastSpawnZone = INDEX_NONE;
+    FVector LastSpawnPosition = FVector::ZeroVector;
+    bool bHasLastSpawnPosition = false;
     TMap<int32, int32> ActiveHordeRounds;
 };
 

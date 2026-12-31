@@ -1,6 +1,8 @@
 #include "BreachMapPreview.h"
 
 #include "../BreachBrand.h"
+#include "../BreachOperations.h"
+#include "../BreachSurvival.h"
 #include "Input/Reply.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -26,7 +28,7 @@ public:
     }
     void CycleMode()
     {
-        Mode = (Mode + 1) % 4;
+        Mode = (Mode + 1) % 7;
         Invalidate(EInvalidateWidgetReason::Paint);
     }
 
@@ -55,7 +57,7 @@ public:
             Points.Add(Project(Chunk.Outline[0]));
             const uint32 Key = Mode == 1 ? uint32(Chunk.Wing) : Mode == 2 ? GetTypeHash(Chunk.ModuleId.ToString()) :
                 GetTypeHash(Chunk.Room);
-            const FLinearColor Color = Chunk.Id == Selected && Mode ? HazardGold : Mode ?
+            const FLinearColor Color = Chunk.Id == Selected && Mode ? HazardGold : Mode && Mode < 4 ?
                 FLinearColor::MakeFromHSV8((Key * 43u) % 255, 150, 220) : Colors[Chunk.Coverage];
             FSlateDrawElement::MakeLines(Out, Layer+1, Area, Points, ESlateDrawEffect::None, Color, true, 1.4f);
         }
@@ -65,12 +67,75 @@ public:
             const TArray<FVector2D> Points = {Project(Edge.Opening-D), Project(Edge.Opening+D)};
             FSlateDrawElement::MakeLines(Out, Layer+2, Area, Points, ESlateDrawEffect::None, HazardGold, true, 3);
         }
+        double RouteMeters = 0;
+        if (Mode == 4 || Mode == 5)
+        {
+            TSet<int32> ShownSpawnRooms;
+            for (const auto& Marker : Map.Markers)
+            {
+                if (Mode == 4 && Marker.Role != EBreachMarker::PlayerStart && Marker.Role != EBreachMarker::Objective &&
+                    Marker.Role != EBreachMarker::Search) { continue; }
+                if (Mode == 5 && Marker.Role != EBreachMarker::Encounter && Marker.Role != EBreachMarker::Horde) { continue; }
+                if ((Mode == 5 || Marker.Role == EBreachMarker::PlayerStart) && Zoom < 2)
+                {
+                    if (ShownSpawnRooms.Contains(Marker.Zone)) { continue; }
+                    ShownSpawnRooms.Add(Marker.Zone);
+                }
+                const FVector2D P = Project(FVector2D(Marker.Position));
+                const FLinearColor Tint = Mode == 5 ? CriticalRed : Marker.Role == EBreachMarker::PlayerStart ?
+                    OperationalGreen : Marker.Role == EBreachMarker::Search ? SteelWhite : HazardGold;
+                FSlateDrawElement::MakeBox(Out, Layer+3, Geometry.ToPaintGeometry(FVector2f(5,5),
+                    FSlateLayoutTransform(FVector2f(P - FVector2D(2.5)))), FCoreStyle::Get().GetBrush("WhiteBrush"),
+                    ESlateDrawEffect::None, Tint);
+            }
+            if (Mode == 4)
+            {
+                for (int32 Id = 0; Id < Map.PlannedDoorMethods.Num(); ++Id)
+                {
+                    if (Map.PlannedDoorMethods[Id] != static_cast<uint8>(EBreachDoorMethod::Card) ||
+                        !Map.PlannedCardsByDoor.IsValidIndex(Id)) { continue; }
+                    const FVector2D P = Project(FVector2D(Map.PlannedCardsByDoor[Id]));
+                    FSlateDrawElement::MakeBox(Out, Layer+3, Geometry.ToPaintGeometry(FVector2f(6,4),
+                        FSlateLayoutTransform(FVector2f(P - FVector2D(3,2)))), FCoreStyle::Get().GetBrush("WhiteBrush"),
+                        ESlateDrawEffect::None, FLinearColor(.2f,.7f,1.f));
+                }
+            }
+        }
+        if (Mode == 6)
+        {
+            const int32 End = Selected == INDEX_NONE ? Map.Chunks.Num()-1 : Selected;
+            TArray<int32> Route;
+            if (BreachOperations::Route(Map, 0, End, 0, {}, Route))
+            {
+                TArray<FVector2D> Path;
+                FVector2D Previous = Map.Chunks[0].Interior;
+                Path.Add(Project(Previous));
+                int32 Zone = 0;
+                for (int32 Id : Route)
+                {
+                    const auto& Door = Map.Connections[Id];
+                    Zone = Door.A == Zone ? Door.B : Door.A;
+                    const FVector2D Center = Map.Chunks[Zone].Interior;
+                    RouteMeters += (FVector2D::Distance(Previous, Door.Opening) + FVector2D::Distance(Door.Opening, Center)) / 100;
+                    Path.Add(Project(Door.Opening));
+                    Path.Add(Project(Center));
+                    Previous = Center;
+                }
+                if (Path.Num() > 1)
+                {
+                    FSlateDrawElement::MakeLines(Out, Layer+3, Area, Path, ESlateDrawEffect::None, OperationalGreen, true, 2.4f);
+                }
+            }
+        }
         if (Mode)
         {
             const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 12);
-            const TCHAR* Modes[] = {TEXT("Briefing"), TEXT("Alas e grids locais"), TEXT("Famílias geométricas"), TEXT("Função e janelas")};
+            const TCHAR* Modes[] = {TEXT("Briefing"), TEXT("Alas e grids locais"), TEXT("Famílias geométricas"), TEXT("Função e janelas"),
+                TEXT("Inserção · objetivos · extração · caixas · cartões"), TEXT("Posições de infectados"), TEXT("Rota a partir da inserção")};
+            const FString LayerName = Mode == 6 ? FString::Printf(TEXT("%s · %.1f m estimados"), Modes[Mode], RouteMeters) :
+                FString(Modes[Mode]);
             FSlateDrawElement::MakeText(Out, Layer+3, Geometry.ToPaintGeometry(FVector2f(340, 20),
-                FSlateLayoutTransform(FVector2f(12, 10))), FText::FromString(Modes[Mode]), Font, ESlateDrawEffect::None, SteelWhite);
+                FSlateLayoutTransform(FVector2f(12, 10))), FText::FromString(LayerName), Font, ESlateDrawEffect::None, SteelWhite);
             if (Mode == 1)
             {
                 for (const auto& Wing : Map.Wings)

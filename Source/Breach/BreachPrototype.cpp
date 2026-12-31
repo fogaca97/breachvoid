@@ -32,6 +32,45 @@ namespace
 {
     const FVector WeaponRestLocation(32, 16, -16);
 
+    struct FWeaponPackSounds
+    {
+        const TCHAR* Shot;
+        const TCHAR* Tail;
+        const TCHAR* Reload;
+        const TCHAR* Equip;
+    };
+
+    const FWeaponPackSounds* PackSounds(const BreachMatch::FWeapon& Weapon)
+    {
+        static const FWeaponPackSounds Handgun = {
+            TEXT("Handgun/Gunshots/sfx_wpn_hgn_gunshot_01"), TEXT("Handgun/Gunshots/sfx_wpn_hgn_tail_01"),
+            TEXT("Handgun/Reload/sfx_wpn_hgn_reload_02_magOut"), TEXT("Handgun/Foley/sfx_wpn_hgn_foley_equip_01")};
+        static const FWeaponPackSounds Rifle = {
+            TEXT("AssaultRifle/Gunshots/sfx_wpn_ar_gunshot_01"), TEXT("AssaultRifle/Gunshots/sfx_wpn_ar_tail_01"),
+            TEXT("AssaultRifle/Reload/sfx_wpn_ar_reload_01_magOut"), TEXT("AssaultRifle/Foley/sfx_wpn_ar_foley_equip_01")};
+        static const FWeaponPackSounds Shotgun = {
+            TEXT("Shotgun/Gunshots/sfx_wpn_sgn_gunshot_01"), TEXT("Shotgun/Gunshots/sfx_wpn_sgn_tail_01"),
+            TEXT("Shotgun/Reload/sfx_wpn_sgn_reload_02_pumpBack"), TEXT("Shotgun/Foley/sfx_wpn_sgn_foley_equip_01")};
+        static const FWeaponPackSounds Launcher = {
+            TEXT("GrenadeLauncher/sfx_wpn_gl_fire"), nullptr, TEXT("GrenadeLauncher/sfx_wpn_gl_reload_01_breechOpen"), nullptr};
+        using Family = BreachMatch::EAmmoFamily;
+        switch (Weapon.AmmoFamily)
+        {
+            case Family::Melee: case Family::Fuel: case Family::Energy: return nullptr;
+            case Family::Explosive: return &Launcher;
+            case Family::Shell: return &Shotgun;
+            default: return FStringView(Weapon.Id).StartsWith(TEXT("P")) ? &Handgun : &Rifle;
+        }
+    }
+
+    USoundWave* LoadPackWave(const TCHAR* Clip)
+    {
+        if (!Clip) { return nullptr; }
+        const FString Relative(Clip);
+        const FString Path=TEXT("/Game/FreeWeaponSFX/Wav/")+Relative+TEXT(".")+FPaths::GetCleanFilename(Relative);
+        return LoadObject<USoundWave>(nullptr,*Path,nullptr,LOAD_NoWarn);
+    }
+
     float ShotWeight(const BreachMatch::FWeapon& Weapon)
     {
         using Family = BreachMatch::EAmmoFamily;
@@ -179,7 +218,9 @@ void ABreachPlayer::Tick(float DeltaSeconds)
     Camera->SetRelativeLocation(CameraOffset);
 
     const float WeaponKick = VisualRecoil;
+    const float SideKick=VisualRecoilSide;
     VisualRecoil *= FMath::Exp(-11.f * DeltaSeconds);
+    VisualRecoilSide *= FMath::Exp(-14.f * DeltaSeconds);
     Camera->ClearAdditiveOffset();
     if (CameraRecoil > .01f && ShotCameraMotion > 0.f)
     {
@@ -191,15 +232,39 @@ void ABreachPlayer::Tick(float DeltaSeconds)
     ShotRecoilAge += DeltaSeconds;
     CameraRecoil *= FMath::Exp(-19.f * DeltaSeconds);
     const float ReloadPose = bReloading ? FMath::Sin(PI * GetReloadProgress()) : 0;
-    WeaponMesh->SetRelativeLocation(WeaponAnchor + FVector(-5.8f * WeaponKick, 0, -7.0f * ReloadPose));
-    WeaponMesh->SetRelativeRotation(FRotator(11.f * WeaponKick - 22.0f * ReloadPose, 0,
-        27.0f * ReloadPose + 1.5f * ShotRecoilSide * WeaponKick)
-        + WeaponAssetRotation);
+    const FVector Eye = Camera->GetComponentLocation();
+    const FTransform View = Camera->GetComponentTransform();
+    const FCollisionQueryParams ObstacleQuery(SCENE_QUERY_STAT(BreachWeaponClearance),false,this);
+    float Obstruction = 0.f;
+    if (IsLocallyControlled() && WeaponMesh->GetStaticMesh())
+    {
+        const FVector Extent = WeaponMesh->GetStaticMesh()->GetBounds().BoxExtent * WeaponMesh->GetRelativeScale3D();
+        const double Reach = FMath::Clamp(WeaponAnchor.X+Extent.GetMax(),40.,115.);
+        const FCollisionObjectQueryParams Solids(ECC_WorldStatic);
+        const int32 Sides = OffhandWeaponMesh->GetStaticMesh() ? 2 : 1;
+        for (int32 Side=0; Side<Sides; ++Side)
+        {
+            FHitResult Hit;
+            const FVector Tip = View.TransformPosition(FVector(Reach,WeaponAnchor.Y*(Side == 0 ? 1 : -1),WeaponAnchor.Z*.65));
+            if (GetWorld()->SweepSingleByObjectType(Hit,Eye,Tip,FQuat::Identity,Solids,
+                FCollisionShape::MakeSphere(8.f),ObstacleQuery))
+            {
+                Obstruction = FMath::Max(Obstruction,1.f-Hit.Time*.88f);
+            }
+        }
+    }
+    WeaponWallPose = FMath::FInterpTo(WeaponWallPose,Obstruction,DeltaSeconds,
+        Obstruction > WeaponWallPose ? 24.f : 10.f);
+    const float Visible=1.f-.68f*WeaponWallPose;
+    WeaponMesh->SetRelativeLocation(WeaponAnchor+FVector(-5.8f*WeaponKick*Visible-46.f*WeaponWallPose,
+        3.1f*SideKick*Visible,2.3f*WeaponKick*Visible-7.f*ReloadPose-16.f*WeaponWallPose));
+    const FRotator Pose(13.f*WeaponKick*Visible-22.f*ReloadPose-43.f*WeaponWallPose,
+        7.5f*SideKick*Visible,27.f*ReloadPose-4.1f*SideKick*Visible);
+    WeaponMesh->SetRelativeRotation(Pose.Quaternion()*WeaponAssetRotation.Quaternion());
     const FVector WeaponPosition = WeaponMesh->GetRelativeLocation();
     OffhandWeaponMesh->SetRelativeLocation(FVector(WeaponPosition.X, -WeaponPosition.Y, WeaponPosition.Z));
-    const FRotator WeaponRotation = WeaponMesh->GetRelativeRotation();
-    OffhandWeaponMesh->SetRelativeRotation(FRotator(WeaponRotation.Pitch,
-        2 * WeaponAssetRotation.Yaw - WeaponRotation.Yaw, -WeaponRotation.Roll));
+    OffhandWeaponMesh->SetRelativeRotation(FRotator(Pose.Pitch,-Pose.Yaw,-Pose.Roll).Quaternion()*
+        WeaponAssetRotation.Quaternion());
 }
 
 void ABreachPlayer::SetupPlayerInputComponent(UInputComponent* Input)
@@ -284,7 +349,6 @@ void ABreachPlayer::SelectDevWeapon(int32 Index)
     StopFiring();
     GetWorldTimerManager().ClearTimer(ReloadTimer);
     bReloading = false;
-    VisualRecoil = 0.0f;
     ClientFeedback(IsPreviewOnlyWeapon() ? TEXT("Somente visualizacao") : FString(), false);
 }
 
@@ -302,8 +366,16 @@ void ABreachPlayer::OnEquippedWeapon()
 
 bool ABreachPlayer::ApplyWeaponMesh(int32 Index)
 {
+    const auto ResetRecoil=[this]()
+    {
+        VisualRecoil=0.f;
+        VisualRecoilSide=0.f;
+        CameraRecoil=0.f;
+        RecoilPatternIndex=0;
+    };
     if (Index == INDEX_NONE)
     {
+        ResetRecoil();
         DevWeaponIndex = INDEX_NONE;
         WeaponMesh->SetStaticMesh(nullptr);
         WorldWeaponMesh->SetStaticMesh(nullptr);
@@ -315,6 +387,18 @@ bool ABreachPlayer::ApplyWeaponMesh(int32 Index)
     const FString Path = BreachVisuals::WeaponPath(Index);
     UStaticMesh* SelectedMesh = LoadObject<UStaticMesh>(nullptr, *Path);
     if (!SelectedMesh) { return false; }
+    if (Index!=DevWeaponIndex)
+    {
+        ResetRecoil();
+        if (IsLocallyControlled() && DevWeaponIndex!=INDEX_NONE)
+        {
+            const auto* Pack=PackSounds(Entry);
+            if (auto* Wave=Pack ? LoadPackWave(Pack->Equip) : nullptr)
+            {
+                UGameplayStatics::PlaySound2D(this,Wave,.32f);
+            }
+        }
+    }
     DevWeaponIndex = Index;
     WeaponMesh->SetStaticMesh(SelectedMesh);
     WeaponAnchor = WeaponRestLocation;
@@ -518,10 +602,19 @@ void ABreachPlayer::FireRound()
     GetActorEyesViewPoint(Start, View);
     const FVector Direction = View.Vector();
     const bool bMelee = Weapon->AmmoFamily == BreachMatch::EAmmoFamily::Melee;
-    if (Weapon->Capacity > 0) { MulticastWeaponShot(DevWeaponIndex, Start + Direction * 35, Direction); }
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachFire), false, this);
+    if (Weapon->Capacity > 0)
+    {
+        FHitResult Cover;
+        double FlashDistance = 35.;
+        if (GetWorld()->LineTraceSingleByChannel(Cover,Start,Start+Direction*FlashDistance,ECC_Visibility,Query))
+        {
+            FlashDistance = FMath::Max(0.,static_cast<double>(Cover.Distance)-4.);
+        }
+        MulticastWeaponShot(DevWeaponIndex, Start+Direction*FlashDistance, Direction);
+    }
     if (bMelee) { Start = FMath::Lerp(GetActorLocation(), Start, .35); }
 
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachFire), false, this);
     const double Critical = FMath::FRand() * 100 < Weapon->CriticalChance ? Weapon->CriticalMultiplier : 1.0;
     double RemainingRange = Weapon->Range * 100;
     float RelativeSpeed = 1.0f;
@@ -606,15 +699,17 @@ void ABreachPlayer::MulticastWeaponShot_Implementation(int32 WeaponIndex, FVecto
     {
         Cue = TEXT("MachineGun");
     }
-    if (!Cue) { return; }
-
-    const FString Path = FString::Printf(TEXT("/Game/Breach/Audio/Weapons/S_%s.S_%s"), Cue, Cue);
-    USoundWave* Sound = LoadObject<USoundWave>(nullptr, *Path, nullptr, LOAD_NoWarn);
+    const auto* Pack=PackSounds(*Weapon);
+    USoundWave* Sound = Cue ? LoadObject<USoundWave>(nullptr,
+        *FString::Printf(TEXT("/Game/Breach/Audio/Weapons/S_%s.S_%s"), Cue, Cue), nullptr, LOAD_NoWarn) : nullptr;
+    USoundWave* Tail = Sound && Pack ? LoadPackWave(Pack->Tail) : nullptr;
+    if (!Sound && Pack) { Sound=LoadPackWave(Pack->Shot); }
     if (!Sound) { return; }
     if (IsLocallyControlled())
     {
         const float Weight = ShotWeight(*Weapon);
         UGameplayStatics::PlaySound2D(this, Sound, .74f + .08f * Weight, 1.02f - .09f * Weight);
+        if (Tail) { UGameplayStatics::PlaySound2D(this,Tail,.15f); }
         return;
     }
     if (!ShotAttenuation)
@@ -624,6 +719,7 @@ void ABreachPlayer::MulticastWeaponShot_Implementation(int32 WeaponIndex, FVecto
         ShotAttenuation->Attenuation.FalloffDistance = 2500;
     }
     UGameplayStatics::PlaySoundAtLocation(this, Sound, Location, .70f, 1.0f, 0.0f, ShotAttenuation);
+    if (Tail) { UGameplayStatics::PlaySoundAtLocation(this,Tail,Location,.20f,1.f,0.f,ShotAttenuation); }
 }
 
 int32 ABreachPlayer::GetMagazineSize() const
@@ -660,7 +756,17 @@ void ABreachPlayer::ServerReload_Implementation()
 
 void ABreachPlayer::OnReloading()
 {
-    if (bReloading) { ReloadStartedAt = GetWorld()->GetTimeSeconds(); }
+    if (!bReloading) { return; }
+    ReloadStartedAt = GetWorld()->GetTimeSeconds();
+    if (IsLocallyControlled())
+    {
+        const auto* Weapon=BreachMatch::WeaponAt(EquippedWeaponIndex);
+        const auto* Pack=Weapon ? PackSounds(*Weapon) : nullptr;
+        if (auto* Wave=Pack ? LoadPackWave(Pack->Reload) : nullptr)
+        {
+            UGameplayStatics::PlaySound2D(this,Wave,.43f);
+        }
+    }
 }
 
 float ABreachPlayer::GetReloadProgress() const
@@ -737,6 +843,11 @@ void ABreachPlayer::ReceiveHit(int32 Damage, bool bBite)
     }
 }
 
+void ABreachPlayer::ClientSupplyCycle_Implementation(int32 Marker)
+{
+    if (auto* State=GetWorld()->GetGameState<ABreachGameState>()) { State->PlaySupplyCycle(Marker); }
+}
+
 void ABreachPlayer::ClientFeedback_Implementation(const FString& Message, bool bRecoil, bool bBite)
 {
     Feedback = Message;
@@ -747,10 +858,18 @@ void ABreachPlayer::ClientFeedback_Implementation(const FString& Message, bool b
         if (Weapon && Weapon->Capacity > 0)
         {
             const float Weight = ShotWeight(*Weapon);
+            constexpr float Pattern[]={.48f,.83f,-.39f,-.76f,.25f,-.48f,.68f,-.24f};
+            if (ShotRecoilAge>.36f) { RecoilPatternIndex=0; }
+            const float Side=Pattern[RecoilPatternIndex];
+            RecoilPatternIndex=(RecoilPatternIndex+1)%UE_ARRAY_COUNT(Pattern);
+            using Family=BreachMatch::EAmmoFamily;
+            const float Horizontal=Weapon->AmmoFamily==Family::Shell ? 1.04f :
+                Weapon->AmmoFamily==Family::Heavy ? .57f : Weapon->bAutomatic ? 1.f : .72f;
             VisualRecoil = FMath::Min(1.6f, VisualRecoil * .45f + Weight);
+            VisualRecoilSide=FMath::Clamp(VisualRecoilSide*.56f+Side*Horizontal*Weight,-1.4f,1.4f);
             CameraRecoil = FMath::Min(1.35f, CameraRecoil * .35f + Weight);
             ShotRecoilAge = 0.f;
-            ShotRecoilSide = -ShotRecoilSide;
+            ShotRecoilSide=Side;
         }
         else { VisualRecoil = 1.f; }
     }
@@ -826,6 +945,13 @@ ABreachInfected::ABreachInfected()
 void ABreachInfected::BeginPlay()
 {
     Super::BeginPlay();
+    if (HasAuthority())
+    {
+        if (const auto* State = GetWorld()->GetGameState<ABreachGameState>())
+        {
+            State->ConfigureInfectedDoorTraversal(*this);
+        }
+    }
     UpdateEnemyVisuals();
 }
 
@@ -1042,7 +1168,7 @@ void ABreachInfected::Tick(float DeltaSeconds)
         if (AI->MoveToActor(Target, 55, false, true, true, nullptr, false) == EPathFollowingRequestResult::Failed &&
             OperationArena == INDEX_NONE)
         {
-            // A nearer player may be separated by a closed door. Try other players before waiting.
+            // A nearer player may be separated by a sealed route. Try other players before waiting.
             for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
             {
                 const APlayerController* PlayerController = It->Get();

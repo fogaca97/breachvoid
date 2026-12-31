@@ -64,6 +64,7 @@ private:
 
     void BuildPage(EPage Page);
     UTextBlock* AddText(const FString& Text, int32 Size, FName Typeface, const FLinearColor& Color);
+    UFUNCTION() void PlayRowSound();
     void AddRow(const FString& Text, FName Callback, int32 Choice = INDEX_NONE,
         const FString& Detail = FString(), const FString& Trailing = FString());
     void DrawMapSchematic(int32 Index);
@@ -104,6 +105,11 @@ private:
     UFUNCTION() void GenerateMapPreview();
     UFUNCTION() void ConfirmMap();
     UFUNCTION() void RestoreMapDefaults();
+    UFUNCTION() void ToggleGenerationAdvanced();
+    UFUNCTION() void ToggleGeneratorVersion();
+    UFUNCTION() void RerollInsertion();
+    UFUNCTION() void PinMapPreview();
+    UFUNCTION() void CompareMapPreview();
     UFUNCTION() void RollMapSeed();
     UFUNCTION() void FocusMapSeed();
     UFUNCTION() void ExportMapPreview();
@@ -170,6 +176,9 @@ private:
     FString MapSeedText;
     BreachMapV2::FRequest MapRequest;
     BreachMapV2::FProfile MapDefaults;
+    FBreachMapDescriptor PinnedManifest;
+    bool bGenerationAdvanced = false;
+    bool bShowingPinnedMap = false;
     TSharedPtr<TAtomic<bool>, ESPMode::ThreadSafe> PreviewCancel;
     bool bSyncingMapControls = false;
     float Opacity = 0.0f;

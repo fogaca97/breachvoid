@@ -85,6 +85,7 @@ public:
 private:
     UFUNCTION() void Refresh();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StatusPanel;
 };
 
 UCLASS()
@@ -103,6 +104,8 @@ public:
     void EnemyLost(const ABreachInfected& Enemy);
     bool TriggerEvent(int32 Kind);
     bool DoorBlocked(int32 Door) const;
+    const TArray<FBreachOpPoint>& SceneryTargets() const { return PlanData.Points; }
+    const TArray<int32>& SceneryMobileDoors() const { return PlanData.MobileDoors; }
     bool SuppressSpawns() const { return !bStarted || bStoppedSpawns; }
     bool CanSpawnIn(int32 Zone) const { return !bStoppedSpawns && !(Id == 5 && Phase >= 2 && Zone == PlanData.Arena); }
     bool Carrying(const ABreachPlayer& Player) const;

@@ -1,5 +1,7 @@
 #include "BreachMenuWidget.h"
 #include "../BreachOperations.h"
+#include "../BreachMapV6.h"
+#include "../BreachSurvival.h"
 
 #include "../BreachBrand.h"
 #include "BreachMapPreview.h"
@@ -22,6 +24,30 @@ namespace
 {
     constexpr int32 SizeChoice = BreachMapV2::ParameterCount;
     constexpr int32 ProfileChoice = SizeChoice + 1;
+    constexpr int32 PresetChoice = ProfileChoice + 1;
+    constexpr int32 OrganizationChoice = PresetChoice + 1;
+    constexpr int32 ExtraFirst = OrganizationChoice + 1;
+
+    int32 EffectiveMapParameter(const BreachMapV2::FRequest& Request, const BreachMapV2::FProfile& Profile, int32 Index)
+    {
+        using namespace BreachMapV2;
+        using namespace BreachMapV6;
+        if (Request.Overrides.IsValidIndex(Index) && Request.Overrides[Index] != INDEX_NONE) { return Request.Overrides[Index]; }
+        if (Request.Version != 5)
+        {
+            if (Index == Corridor) { return Request.Preset == Compact ? 40 : Request.Preset == LongHalls ? 65 : 60; }
+            if (Index == Compactness) { return Request.Preset == Compact ? 75 : Request.Preset == LongHalls ? 30 : 40; }
+            if (Index == Coherence) { return 70; }
+            if (Index == Loops) { return 65; }
+        }
+        return Profile.Defaults[Index];
+    }
+
+    int32 MaximumMapParameter(const BreachMapV2::FRequest& Request, int32 Index)
+    {
+        if (Index >= ExtraFirst || (Request.Version != 5 && Index == BreachMapV2::Corridor)) { return 100; }
+        return BreachMapV2::ParameterMax(Request.Profile, Index);
+    }
 }
 
 void UBreachMenuWidget::InvalidatePreview()
@@ -29,6 +55,7 @@ void UBreachMenuWidget::InvalidatePreview()
     if (PreviewCancel) { PreviewCancel->Store(true); }
     PreviewCancel.Reset();
     ++PreviewRevision;
+    bShowingPinnedMap = false;
     MapManifest = FBreachMapDescriptor();
     if (MapPreview) { MapPreview->SetManifest(MapManifest); }
     if (MapStatus) { MapStatus->SetText(FText::FromString(TEXT("Gere a prévia para confirmar a missão."))); }
@@ -39,6 +66,8 @@ void UBreachMenuWidget::MapSeedChanged(const FText& Text)
 {
     if (bSyncingMapControls) { return; }
     MapSeedText = Text.ToString();
+    MapRequest.InsertionRoll = 0;
+    MapRequest.PreferredAttempt = INDEX_NONE;
     InvalidatePreview();
 }
 
@@ -58,6 +87,11 @@ void UBreachMenuWidget::RestoreMapDefaults()
 {
     MapRequest.Size = INDEX_NONE;
     MapRequest.Overrides.Reset();
+    MapRequest.Architectural.Reset();
+    MapRequest.Preset = BreachMapV6::Mixed;
+    MapRequest.Organization = BreachMapV6::Random;
+    MapRequest.InsertionRoll = 0;
+    MapRequest.PreferredAttempt = INDEX_NONE;
     InvalidatePreview();
     RefreshMapSetup();
 }
@@ -65,12 +99,37 @@ void UBreachMenuWidget::RestoreMapDefaults()
 void UBreachMenuWidget::SetMapParameter(int32 Index, int32 Value)
 {
     using namespace BreachMapV2;
-    if (bSyncingMapControls || CurrentPage != EPage::MapSetup || !MapDefaults.Defaults.IsValidIndex(Index)) { return; }
-    const int32 Previous = MapRequest.Overrides.IsEmpty() || MapRequest.Overrides[Index] == INDEX_NONE ?
-        MapDefaults.Defaults[Index] : MapRequest.Overrides[Index];
+    if (bSyncingMapControls || CurrentPage != EPage::MapSetup) { return; }
+    const int32 Extra = Index - ExtraFirst;
+    if (!MapDefaults.Defaults.IsValidIndex(Index) && !FMath::IsWithinInclusive(Extra, 0, BreachMapV6::ExtraCount-1)) { return; }
+    const int32 Previous = Extra >= 0 ?
+        (MapRequest.Architectural.IsValidIndex(Extra) && MapRequest.Architectural[Extra] != INDEX_NONE ?
+            MapRequest.Architectural[Extra] : BreachMapV6::DefaultExtra(Extra, MapRequest.Preset)) :
+        EffectiveMapParameter(MapRequest, MapDefaults, Index);
     if (Previous == Value) { return; }
-    if (MapRequest.Overrides.IsEmpty()) { MapRequest.Overrides.Init(INDEX_NONE, ParameterCount); }
-    MapRequest.Overrides[Index] = Value;
+    if (MapRequest.Version != 5 && MapRequest.Preset != BreachMapV6::Custom)
+    {
+        const int32 PreviousPreset = MapRequest.Preset;
+        if (MapRequest.Overrides.IsEmpty()) { MapRequest.Overrides.Init(INDEX_NONE, ParameterCount); }
+        for (int32 Parameter : {int32(Corridor), int32(Compactness)})
+        {
+            MapRequest.Overrides[Parameter] = EffectiveMapParameter(MapRequest, MapDefaults, Parameter);
+        }
+        if (MapRequest.Architectural.IsEmpty()) { MapRequest.Architectural.Init(INDEX_NONE, BreachMapV6::ExtraCount); }
+        for (int32 I = 0; I < BreachMapV6::ExtraCount; ++I)
+        {
+            if (MapRequest.Architectural[I] == INDEX_NONE) { MapRequest.Architectural[I] = BreachMapV6::DefaultExtra(I, PreviousPreset); }
+        }
+        MapRequest.Preset = BreachMapV6::Custom;
+    }
+    if (Extra >= 0) { MapRequest.Architectural[Extra] = Value; }
+    else
+    {
+        if (MapRequest.Overrides.IsEmpty()) { MapRequest.Overrides.Init(INDEX_NONE, ParameterCount); }
+        MapRequest.Overrides[Index] = Value;
+    }
+    MapRequest.InsertionRoll = 0;
+    MapRequest.PreferredAttempt = INDEX_NONE;
     InvalidatePreview();
     RefreshMapSetup();
 }
@@ -93,14 +152,33 @@ void UBreachMenuWidget::AdjustMapControl(int32 Index, int32 Direction)
     {
         const int32 Size = MapRequest.Size == INDEX_NONE ? MapDefaults.Size : MapRequest.Size;
         MapRequest.Size = (Size + Direction + 5) % 5;
+        MapRequest.InsertionRoll = 0;
+        MapRequest.PreferredAttempt = INDEX_NONE;
         InvalidatePreview();
         RefreshMapSetup();
     }
-    else if (Index < ParameterCount)
+    else if (Index == PresetChoice || Index == OrganizationChoice)
     {
-        const int32 Previous = MapRequest.Overrides.IsEmpty() || MapRequest.Overrides[Index] == INDEX_NONE ?
-            MapDefaults.Defaults[Index] : MapRequest.Overrides[Index];
-        SetMapParameter(Index, FMath::Clamp(Previous + Direction * 5, 0, ParameterMax(MapRequest.Profile, Index)));
+        int32& Entry = Index == PresetChoice ? MapRequest.Preset : MapRequest.Organization;
+        Entry = (Entry + Direction + 5) % 5;
+        if (Index == PresetChoice && Entry != BreachMapV6::Custom)
+        {
+            MapRequest.Overrides.Reset();
+            MapRequest.Architectural.Reset();
+        }
+        MapRequest.InsertionRoll = 0;
+        MapRequest.PreferredAttempt = INDEX_NONE;
+        InvalidatePreview();
+        RefreshMapSetup();
+    }
+    else if (Index < ParameterCount || Index >= ExtraFirst)
+    {
+        const int32 Slider = Index < ParameterCount ? Index : ParameterCount + Index - ExtraFirst;
+        if (MapSliders.IsValidIndex(Slider))
+        {
+            SetMapParameter(Index, FMath::Clamp(FMath::RoundToInt(MapSliders[Slider]->GetValue()) + Direction * 5,
+                0, MaximumMapParameter(MapRequest, Index)));
+        }
     }
     const int32 Row = RowChoices.IndexOfByKey(Index);
     if (Row != INDEX_NONE) { SetFocusIndex(Row); }
@@ -116,16 +194,26 @@ void UBreachMenuWidget::RefreshMapSetup()
     Labels[RowChoices.IndexOfByKey(SizeChoice)]->SetText(FText::FromString(FString::Printf(TEXT("Tamanho: %s  ·  %s"),
         SizeLabel(MapRequest.Size == INDEX_NONE ? MapDefaults.Size : MapRequest.Size),
         bDefault ? TEXT("Padrão") : TEXT("Personalizado"))));
-    for (int32 Index = 0; Index < ParameterCount; ++Index)
+    if (MapRequest.Version != 5)
     {
-        const int32 Value = MapRequest.Overrides.IsEmpty() || MapRequest.Overrides[Index] == INDEX_NONE ?
-            MapDefaults.Defaults[Index] : MapRequest.Overrides[Index];
-        const int32 Maximum = ParameterMax(MapRequest.Profile, Index);
-        MapSliders[Index]->SetMaxValue(FMath::Max(1, Maximum));
-        MapSliders[Index]->SetIsEnabled(Maximum > 0);
-        MapSliders[Index]->SetValue(Value);
+        Labels[RowChoices.IndexOfByKey(PresetChoice)]->SetText(FText::FromString(FString::Printf(TEXT("Preset: %s"),
+            BreachMapV6::PresetLabel(MapRequest.Preset))));
+        Labels[RowChoices.IndexOfByKey(OrganizationChoice)]->SetText(FText::FromString(FString::Printf(TEXT("Organização: %s"),
+            BreachMapV6::OrganizationLabel(MapRequest.Organization))));
+    }
+    for (int32 Slider = 0; Slider < MapSliders.Num(); ++Slider)
+    {
+        const int32 Extra = Slider - ParameterCount;
+        const int32 Index = Extra < 0 ? Slider : ExtraFirst + Extra;
+        const int32 Value = Extra < 0 ? EffectiveMapParameter(MapRequest, MapDefaults, Index) :
+            MapRequest.Architectural.IsValidIndex(Extra) && MapRequest.Architectural[Extra] != INDEX_NONE ?
+                MapRequest.Architectural[Extra] : BreachMapV6::DefaultExtra(Extra, MapRequest.Preset);
+        const int32 Maximum = MaximumMapParameter(MapRequest, Index);
+        MapSliders[Slider]->SetMaxValue(FMath::Max(1, Maximum));
+        MapSliders[Slider]->SetIsEnabled(Maximum > 0);
+        MapSliders[Slider]->SetValue(Value);
         Labels[RowChoices.IndexOfByKey(Index)]->SetText(FText::FromString(
-            FString::Printf(TEXT("%s   %d%%"), ParameterLabel(Index), Value)));
+            FString::Printf(TEXT("%s   %d%%"), Extra < 0 ? ParameterLabel(Index) : BreachMapV6::ExtraLabel(Extra), Value)));
     }
 }
 
@@ -143,9 +231,12 @@ void UBreachMenuWidget::GenerateMapPreview()
     const TWeakObjectPtr<UBreachMenuWidget> Owner(this);
     const int32 Revision = PreviewRevision;
     MapRequest.LootBoxes = GetDefault<UBreachLootBoxSettings>()->Rooms;
-    const BreachMapV2::FRequest Request = MapRequest;
     const auto& Setup=GetOwningPlayer<ABreachMenuController>()->GetMatchSetup();
     const int32 Operation=Setup.Operation, Hydraulic=Setup.HydraulicPolicy;
+    MapRequest.Operation = Operation;
+    MapRequest.Hydraulic = Hydraulic;
+    MapRequest.bSurvival = Setup.Mode == BreachSurvival::Mode;
+    const BreachMapV2::FRequest Request = MapRequest;
     const auto Cancel = PreviewCancel;
     Async(EAsyncExecution::ThreadPool, [Owner, Request, Revision, Cancel, Operation, Hydraulic]
     {
@@ -153,7 +244,7 @@ void UBreachMenuWidget::GenerateMapPreview()
         FString Error;
         const double Started = FPlatformTime::Seconds();
         FBreachOpPlan Plan;
-        const bool bValid = BreachMapV2::Generate(Request, Draft, Error, Cancel.Get()) &&
+        const bool bValid = BreachMapV2::GenerateSelected(Request, Draft, Error, Cancel.Get()) &&
             !Cancel->Load() && BreachOperations::Plan(Draft,Operation,Hydraulic,Plan,Error);
         const double Elapsed = (FPlatformTime::Seconds() - Started) * 1000;
         if (Cancel->Load()) { return; }
@@ -166,6 +257,7 @@ void UBreachMenuWidget::GenerateMapPreview()
             if (!bValid)
             {
                 Widget->MapStatus->SetText(FText::FromString(Error));
+                UE_LOG(LogTemp, Warning, TEXT("Prévia procedural rejeitada: %s"), *Error);
                 return;
             }
             Widget->MapManifest = MoveTemp(Draft);
@@ -185,6 +277,13 @@ void UBreachMenuWidget::GenerateMapPreview()
                 100.0 * Outside / Total, 100.0 * Halls / Total, Map.Connections.Num()-Total+1,
                 HighCeilings, *Map.MasterSeed, *Map.LayoutHash.Left(12))));
             Widget->Buttons[Widget->ConfirmMapRow]->SetIsEnabled(true);
+            if (Map.GeneratorVersion >= BreachMapV6::Version)
+            {
+                Widget->MapStatus->SetText(FText::FromString(
+                    FString::Printf(TEXT("V6 · %s · %.0f/100 · %d salas · %d corredores"),
+                        BreachMapV6::OrganizationLabel(Map.Architecture), Map.ArchitectureScore,
+                        Total - Outside - Halls, Halls) + TEXT("\n") + Widget->MapStatus->GetText().ToString()));
+            }
             if (Operation)
             {
                 Widget->MapStatus->SetText(FText::FromString(BreachOperations::Label(Operation,Hydraulic)+
@@ -192,14 +291,16 @@ void UBreachMenuWidget::GenerateMapPreview()
                     TEXT(" · Extração\n"))+BreachOperations::Brief(Operation)+TEXT("\n")+Widget->MapStatus->GetText().ToString()+
                     TEXT("\nPlano ")+PlanHash.Left(12)));
             }
-            UE_LOG(LogTemp, Log, TEXT("Map V2 preview %s took %.1fms"), *Map.LayoutHash, Elapsed);
+            UE_LOG(LogTemp, Log, TEXT("Map format %d preview %s took %.1fms, rejected %d: %s"),
+                Map.GeneratorVersion, *Map.LayoutHash, Elapsed, Map.RejectedCandidates.Num(),
+                *FString::Join(Map.RejectedCandidates,TEXT(" | ")));
         });
     });
 }
 
 void UBreachMenuWidget::ConfirmMap()
 {
-    if (CurrentPage != EPage::MapSetup || bTransitioning || MapManifest.LayoutHash.IsEmpty()) { return; }
+    if (CurrentPage != EPage::MapSetup || bTransitioning || bShowingPinnedMap || MapManifest.LayoutHash.IsEmpty()) { return; }
     GetOwningPlayer<ABreachMenuController>()->GetMatchSetup().Map = MapManifest.Profile;
     TransitionTo(EPage::Launch);
 }
@@ -224,6 +325,67 @@ void UBreachMenuWidget::CycleMapPreviewMode()
 #endif
 }
 
+void UBreachMenuWidget::ToggleGenerationAdvanced()
+{
+    bGenerationAdvanced = !bGenerationAdvanced;
+    BuildPage(EPage::MapSetup);
+}
+
+void UBreachMenuWidget::ToggleGeneratorVersion()
+{
+#if !UE_BUILD_SHIPPING
+    MapRequest.Version = MapRequest.Version == 5 ? 6 : 5;
+    MapRequest.Overrides.Reset();
+    MapRequest.Architectural.Reset();
+    MapRequest.InsertionRoll = 0;
+    MapRequest.PreferredAttempt = INDEX_NONE;
+    BuildPage(EPage::MapSetup);
+#endif
+}
+
+void UBreachMenuWidget::RerollInsertion()
+{
+#if !UE_BUILD_SHIPPING
+    if (MapManifest.GeneratorVersion < BreachMapV6::Version || MapManifest.LayoutHash.IsEmpty()) { return; }
+    MapRequest.PreferredAttempt = MapManifest.AttemptIndex;
+    ++MapRequest.InsertionRoll;
+    GenerateMapPreview();
+#endif
+}
+
+void UBreachMenuWidget::PinMapPreview()
+{
+#if !UE_BUILD_SHIPPING
+    if (!MapManifest.LayoutHash.IsEmpty() && !bShowingPinnedMap)
+    {
+        PinnedManifest = MapManifest;
+        MapStatus->SetText(FText::FromString(FString::Printf(TEXT("Planta de referência fixada · V%d · Seed %s · %s"),
+            PinnedManifest.GeneratorVersion >= BreachMapV6::Version ? 6 : 5,
+            *PinnedManifest.MasterSeed, *PinnedManifest.LayoutHash.Left(12))));
+    }
+#endif
+}
+
+void UBreachMenuWidget::CompareMapPreview()
+{
+#if !UE_BUILD_SHIPPING
+    if (!MapPreview || PinnedManifest.LayoutHash.IsEmpty()) { return; }
+    bShowingPinnedMap = !bShowingPinnedMap;
+    const auto& Displayed = bShowingPinnedMap ? PinnedManifest : MapManifest;
+    MapPreview->SetManifest(Displayed);
+    MapStatus->SetText(FText::FromString(FString::Printf(
+        TEXT("%s · V%d · Seed %s · %d chunks · %.0f m² · %d circuitos"),
+        bShowingPinnedMap ? TEXT("Referência") : TEXT("Planta atual"),
+        Displayed.GeneratorVersion >= BreachMapV6::Version ? 6 : 5,
+        *Displayed.MasterSeed, Displayed.Chunks.Num(), Displayed.AreaM2,
+        Displayed.Chunks.IsEmpty() ? 0 : Displayed.Connections.Num() - Displayed.Chunks.Num() + 1)));
+    if (Buttons.IsValidIndex(ConfirmMapRow))
+    {
+        Buttons[ConfirmMapRow]->SetIsEnabled(!bShowingPinnedMap && !MapManifest.LayoutHash.IsEmpty());
+    }
+#endif
+}
+
 void UBreachMenuWidget::BuildMapSetup()
 {
     using namespace BreachMapV2;
@@ -242,6 +404,7 @@ void UBreachMenuWidget::BuildMapSetup()
         PendingMapProfile = Profile;
         MapRequest = FRequest();
         MapRequest.Profile = Profile;
+        MapRequest.Version = GetDefault<UBreachMapV6Settings>()->bUseLegacyV5 ? 5 : 6;
         MapSeedText = FString::Printf(TEXT("%llu"), NewSeed());
     }
     UTextBlock* Title = AddText(TEXT("Briefing de missão"), 36, TEXT("BoldCondensed"), SteelWhite);
@@ -257,6 +420,11 @@ void UBreachMenuWidget::BuildMapSetup()
     RowsPanel = Controls;
     AddRow(TEXT(""), NAME_None, ProfileChoice);
     AddRow(TEXT(""), NAME_None, SizeChoice);
+    if (MapRequest.Version != 5)
+    {
+        AddRow(TEXT(""), NAME_None, PresetChoice);
+        AddRow(TEXT(""), NAME_None, OrganizationChoice);
+    }
     AddRow(TEXT("Editar seed"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, FocusMapSeed));
     MapSeedInput = WidgetTree->ConstructWidget<UEditableTextBox>();
     MapSeedInput->SetText(FText::FromString(MapSeedText));
@@ -264,16 +432,27 @@ void UBreachMenuWidget::BuildMapSetup()
     Controls->AddChildToVerticalBox(MapSeedInput)->SetPadding(FMargin(0, 4, 0, 8));
     AddRow(TEXT("Sortear seed"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, RollMapSeed));
     AddRow(TEXT("Restaurar padrões do perfil"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, RestoreMapDefaults));
-
+    AddRow(TEXT("Configurações avançadas de geração"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ToggleGenerationAdvanced),
+        INDEX_NONE, FString(), bGenerationAdvanced ? TEXT("−") : TEXT("+"));
+    if (bGenerationAdvanced)
+    {
+    Controls->AddChildToVerticalBox(AddText(TEXT("Ajustes extremos podem afetar a planta e o desempenho."),
+        15, TEXT("Regular"), SteelWhite));
+#if !UE_BUILD_SHIPPING
+    AddRow(TEXT("Gerador de desenvolvimento"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ToggleGeneratorVersion),
+        INDEX_NONE, MapRequest.Version == 5 ? TEXT("Legacy V5") : TEXT("Procedural V6"), TEXT("↔"));
+#endif
     auto* ScrollSize = WidgetTree->ConstructWidget<USizeBox>();
-    ScrollSize->SetHeightOverride(330);
+    ScrollSize->SetHeightOverride(205);
     LibraryScroll = WidgetTree->ConstructWidget<UScrollBox>();
     ScrollSize->SetContent(LibraryScroll);
     Controls->AddChildToVerticalBox(ScrollSize);
     RowsPanel = WidgetTree->ConstructWidget<UVerticalBox>();
     LibraryScroll->AddChild(RowsPanel);
-    for (int32 Index = 0; Index < ParameterCount; ++Index)
+    const int32 Sliders = ParameterCount + (MapRequest.Version == 5 ? 0 : BreachMapV6::ExtraCount);
+    for (int32 SliderIndex = 0; SliderIndex < Sliders; ++SliderIndex)
     {
+        const int32 Index = SliderIndex < ParameterCount ? SliderIndex : ExtraFirst + SliderIndex - ParameterCount;
         AddRow(TEXT(""), NAME_None, Index);
         auto* Slider = WidgetTree->ConstructWidget<UBreachMapSlider>();
         Slider->SetStepSize(5);
@@ -281,11 +460,12 @@ void UBreachMenuWidget::BuildMapSetup()
         Slider->SetSliderHandleColor(HazardGold);
         Slider->OnAdjust = [this, Index](float Value)
         {
-            SetMapParameter(Index, FMath::Clamp(5 * FMath::RoundToInt(Value/5), 0, ParameterMax(MapRequest.Profile, Index)));
+            SetMapParameter(Index, FMath::Clamp(5 * FMath::RoundToInt(Value/5), 0, MaximumMapParameter(MapRequest, Index)));
         };
         Slider->OnValueChanged.AddDynamic(Slider, &UBreachMapSlider::Adjust);
         RowsPanel->AddChildToVerticalBox(Slider)->SetPadding(FMargin(12, 0, 12, 10));
         MapSliders.Add(Slider);
+    }
     }
     RefreshMapSetup();
 
@@ -307,8 +487,17 @@ void UBreachMenuWidget::BuildMapSetup()
     PrimaryRow = ConfirmMapRow;
     AddRow(TEXT("Confirmar missão"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ConfirmMap), INDEX_NONE, FString(), TEXT("→"));
 #if !UE_BUILD_SHIPPING
-    AddRow(TEXT("Alternar inspeção da planta"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, CycleMapPreviewMode));
-    AddRow(TEXT("Exportar manifesto"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ExportMapPreview));
+    if (bGenerationAdvanced)
+    {
+        AddRow(TEXT("Laboratório · Alternar camada"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, CycleMapPreviewMode));
+        if (MapRequest.Version >= 6)
+        {
+            AddRow(TEXT("Sortear spawn e extração"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, RerollInsertion));
+        }
+        AddRow(TEXT("Fixar planta para comparação"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, PinMapPreview));
+        AddRow(TEXT("Alternar planta de referência"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, CompareMapPreview));
+        AddRow(TEXT("Exportar manifesto"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ExportMapPreview));
+    }
 #endif
     AddRow(TEXT("Cancelar"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, Back));
     InvalidatePreview();

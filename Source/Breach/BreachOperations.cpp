@@ -1,4 +1,5 @@
 #include "BreachOperations.h"
+#include "BreachArchitectureKit.h"
 #include "BreachPrototype.h"
 #include "BreachMapV2.h"
 #include "Components/BoxComponent.h"
@@ -36,8 +37,15 @@ ABreachOperationTarget::ABreachOperationTarget()
     Mesh=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Modelo"));
     Mesh->SetupAttachment(Bounds);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(TEXT("/Engine/BasicShapes/Cube.Cube"));
-    if (Shape.Succeeded()) { Mesh->SetStaticMesh(Shape.Object); }
+    Mesh->SetCanEverAffectNavigation(false);
+    StatusPanel=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Indicador"));
+    StatusPanel->SetupAttachment(Bounds);
+    StatusPanel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    StatusPanel->SetCanEverAffectNavigation(false);
+    StatusPanel->SetCastShadow(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Trim(
+        TEXT("/Game/Breach/Environment/Architecture/Modular/SM_IndustrialChamfer.SM_IndustrialChamfer"));
+    if (Trim.Succeeded()) { Mesh->SetStaticMesh(Trim.Object); StatusPanel->SetStaticMesh(Trim.Object); }
 }
 
 void ABreachOperationTarget::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -70,14 +78,46 @@ void ABreachOperationTarget::Refresh()
     Bounds->SetCollisionResponseToChannel(ECC_WorldDynamic,bCart || Kind==K::Robot ? ECR_Block : ECR_Ignore);
     const bool bRemove=bResolved && (bSmall || Kind==K::Evidence);
     Bounds->SetCollisionResponseToChannel(ECC_Visibility,bResolved ? ECR_Ignore : ECR_Block);
+    if (GetNetMode()==NM_DedicatedServer) { return; }
+    const TCHAR* Asset = bCart || Kind==K::Evidence
+        ? TEXT("/Game/Breach/Environment/Interactive/Searchable/Prop_Crate_Large.Prop_Crate_Large")
+        : Kind==K::Robot || Kind==K::Server || Kind==K::Signal || Kind==K::Alarm
+        ? TEXT("/Game/Breach/Environment/Props/Electronic/Prop_Computer.Prop_Computer")
+        : Kind==K::Power || Kind==K::Control || Kind==K::Generator || Kind==K::Pump
+        ? TEXT("/Game/Breach/Environment/Props/Electronic/Prop_AccessPoint.Prop_AccessPoint")
+        : Kind==K::Sample || Kind==K::Origin
+        ? TEXT("/Game/Breach/Environment/Props/Medical/Prop_HealthPack_Tube.Prop_HealthPack_Tube")
+        : Kind==K::Cover
+        ? TEXT("/Game/Breach/Environment/Props/Storage/Prop_Locker.Prop_Locker") : nullptr;
+    UStaticMesh* Model = Asset ? LoadObject<UStaticMesh>(nullptr,Asset,nullptr,LOAD_NoWarn) : nullptr;
+    UStaticMesh* Trim = StatusPanel->GetStaticMesh();
+    Mesh->SetStaticMesh(Model ? Model : Trim);
     Mesh->SetVisibility(!bRemove);
-    Mesh->SetRelativeScale3D(Extent*.02*(bResolved && Kind==K::Sabotage ? .48 : 1.0));
-    if (auto* Material=Mesh->CreateDynamicMaterialInstance(0))
+    if (Mesh->GetStaticMesh())
     {
-        const FLinearColor Color=bResolved ? FLinearColor(.12f,.36f,.18f) :
-            Kind==K::Hazard || bDamageable ? FLinearColor(.65f,.12f,.025f) : FLinearColor(.78f,.50f,.10f);
-        Material->SetVectorParameterValue(TEXT("Color"),Color);
+        const auto ModelBounds=Mesh->GetStaticMesh()->GetBounds();
+        const FVector Scale=Extent/ModelBounds.BoxExtent.ComponentMax(FVector(1)) *
+            (bResolved && Kind==K::Sabotage ? .48 : 1.0);
+        Mesh->SetRelativeScale3D(Scale);
+        Mesh->SetRelativeLocation(-ModelBounds.Origin*Scale);
     }
+    StatusPanel->SetVisibility(!bRemove && !(bResolved && Kind==K::Sabotage));
+    StatusPanel->SetRelativeLocation(FVector(0,-Extent.Y-1,Extent.Z*.35));
+    StatusPanel->SetRelativeScale3D(FVector(Extent.X*.010,.026,.056));
+    if (auto* Lamp=LoadObject<UMaterialInterface>(nullptr,BreachArchitectureKit::Lamp,nullptr,LOAD_NoWarn))
+    {
+        if (auto* Signal=StatusPanel->CreateDynamicMaterialInstance(0,Lamp))
+        {
+            const FLinearColor Color=bResolved ? FLinearColor(.12f,.36f,.18f) :
+                Kind==K::Hazard || bDamageable ? FLinearColor(.65f,.12f,.025f) : FLinearColor(.78f,.50f,.10f);
+            Signal->SetVectorParameterValue(TEXT("Color"),Color);
+        }
+    }
+    if (!Model)
+    {
+        Mesh->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,BreachArchitectureKit::Alloy,nullptr,LOAD_NoWarn));
+    }
+    else { Mesh->EmptyOverrideMaterials(); }
 }
 
 FString ABreachOperationTarget::Prompt() const

@@ -114,6 +114,12 @@ void ABreachMenuController::StartCombat(const FBreachMapDescriptor& Manifest)
     Request.Profile = Manifest.Profile;
     Request.Size = Manifest.RequestedSize;
     Request.Overrides = Manifest.Overrides;
+    Request.Version = Manifest.GeneratorVersion >= 8 ? 6 : 5;
+    Request.Organization = Manifest.RequestedArchitecture;
+    Request.Preset = Manifest.GenerationPreset;
+    Request.InsertionRoll = Manifest.InsertionRoll;
+    if (Request.InsertionRoll != 0) { Request.PreferredAttempt = Manifest.AttemptIndex; }
+    Request.Architectural = Manifest.ArchitectureOverrides;
     FBreachOpPlan Plan;
     FString Error;
     if (!BreachOperations::Plan(Manifest,MatchSetup.Operation,MatchSetup.HydraulicPolicy,Plan,Error)) { return; }

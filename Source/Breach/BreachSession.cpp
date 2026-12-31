@@ -1,10 +1,14 @@
 #include "BreachSession.h"
+#include "BreachOrbitalVista.h"
+#include "BreachSupplyTerminal.h"
+#include "TimerManager.h"
 #include "BreachOperations.h"
 #include "BreachSurvival.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 
+#include "BreachArchitectureKit.h"
 #include "BreachBrand.h"
 #include "BreachPrototype.h"
 #include "BreachMapV2.h"
@@ -74,10 +78,11 @@ namespace
         return Marker.AgentTag.IsNone() || Choice.AgentTag == Marker.AgentTag;
     }
 
-    bool HasPath(UWorld& World, const FVector& Start, const FVector& Goal)
+    bool HasPath(UWorld& World, const FVector& Start, const FVector& Goal, double MaxLength)
     {
+        if (FVector::DistSquared2D(Start, Goal) > FMath::Square(MaxLength)) { return false; }
         const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(&World, Start, Goal);
-        return Path && Path->IsValid() && !Path->IsPartial();
+        return Path && Path->IsValid() && !Path->IsPartial() && Path->GetPathLength() <= MaxLength;
     }
 
     const UBreachHordeProfile& HordeProfile(const UBreachMapConfig& Config)
@@ -89,6 +94,11 @@ namespace
     {
         return FMath::Max(FMath::Max(.1f, Profile.MinSpawnDelay),
             Profile.InitialSpawnDelay - FMath::Max(0.0f, Profile.SpawnDelayReduction) * FMath::Max(0, Round - 1));
+    }
+
+    int32 OpeningWaveRelief(int32 Round)
+    {
+        return FMath::Clamp(5 - Round, 0, 4);
     }
 
     enum class ESpawnView { Rejected, Offscreen, Occluded };
@@ -200,11 +210,13 @@ namespace
         }
         if (Total == 0 || Random.RandRange(1, Total) <= Silence) { return INDEX_NONE; }
 
+        const int32 AdditionalR2 = TierCap >= 2 ? FMath::Min(1200, FMath::Max(0, Round - 2) * 125) : 0;
+        const int32 AdditionalR3 = TierCap >= 3 ? FMath::Min(450, FMath::Max(0, Round - 4) * 50) : 0;
         int32 Roll = Random.RandRange(1, 10000);
         int32 Group = 0;
         for (; Group < 2; ++Group)
         {
-            Roll -= Rates[Threat.Level - 1][Group];
+            Roll -= Rates[Threat.Level - 1][Group] + (Group == 0 ? -AdditionalR2 - AdditionalR3 : AdditionalR2);
             if (Roll <= 0) { break; }
         }
         if (Group >= TierCap) { Group = 0; }
@@ -273,6 +285,9 @@ ABreachGameState::ABreachGameState()
 void ABreachGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ABreachGameState, SceneryExclusions);
+    DOREPLIFETIME(ABreachGameState, MobileSceneryZones);
+    DOREPLIFETIME(ABreachGameState, OrbitalDistribution);
     DOREPLIFETIME(ABreachGameState, Layout);
     DOREPLIFETIME(ABreachGameState, Doors);
     DOREPLIFETIME(ABreachGameState, DoorAnimationTimes);
@@ -322,6 +337,18 @@ void ABreachGameState::IgnoreDoorForRoute(int32 Door, FCollisionQueryParams& Que
     if (const auto* Mesh = DoorMeshes.Find(Door)) { Query.AddIgnoredComponent(Mesh->Get()); }
 }
 
+void ABreachGameState::ConfigureInfectedDoorTraversal(ABreachInfected& Enemy) const
+{
+    for (const auto& Door : DoorMeshes)
+    {
+        if (Doors.IsValidIndex(Door.Key))
+        {
+            Enemy.GetCapsuleComponent()->IgnoreComponentWhenMoving(Door.Value.Get(),
+                Doors[Door.Key] != EBreachDoorState::Locked);
+        }
+    }
+}
+
 bool ABreachGameState::DoorwayOccupied(int32 Door) const
 {
     const auto* Box=DoorMeshes.Find(Door);
@@ -362,6 +389,11 @@ UStaticMeshComponent* ABreachGameState::AddBlock(const FVector& Position, const 
 void ABreachGameState::OnLayout()
 {
     if (Layout.LayoutHash.IsEmpty() || Layout.LayoutHash == BuiltHash) { return; }
+    if (HasAuthority())
+    {
+        OrbitalDistribution=BreachOrbital::Distribution(Layout.IsPolygonal() ? Layout.Profile : INDEX_NONE);
+    }
+    else if (OrbitalDistribution.X==-2) { return; }
 
     FString Error;
     if (!Cube || !BreachMap::MatchesHash(Layout) ||
@@ -467,34 +499,57 @@ void ABreachGameState::OnLayout()
     {
         const FBreachMapMarker& Marker = Layout.Markers[Id];
         if (OperationId && Marker.Role == EBreachMarker::Objective) { continue; }
-        if (Marker.Role == EBreachMarker::Objective || Marker.Role == EBreachMarker::Search)
+        if (Marker.Role == EBreachMarker::Search)
         {
-            const bool bSearch = Marker.Role == EBreachMarker::Search;
-            const bool bWeapon = bSearch && Marker.LootBox == EBreachLootBox::Weapon;
-            const bool bItem = bSearch && Marker.LootBox == EBreachLootBox::Item;
-            const FVector Size = bWeapon ? FVector(112, 60, 52) : bItem ? FVector(68, 68, 92) : FVector(76, 68, 82);
-            const FLinearColor Color = bWeapon ? FLinearColor(.48f, .53f, .22f) :
-                bItem ? FLinearColor(.16f, .48f, .72f) : bSearch ? FLinearColor(.38f, .40f, .43f) :
-                BreachBrand::OperationalGreen;
-            UStaticMeshComponent* Mesh = AddBlock(Marker.Position + FVector(0, 0, Size.Z * .5), Size, Color);
-            Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-            Mesh->SetCanEverAffectNavigation(false);
-            MarkerMeshes.Add(Id, Mesh);
-            if (bSearch && Layout.IsPolygonal() && GetNetMode() != NM_DedicatedServer)
+            const FTransform Placement=BreachSupply::Placement(Layout,Marker);
+            const FVector Size=BreachSupply::Dimensions;
+            auto* Mesh=AddBlock(Placement.GetLocation()+FVector(0,0,Size.Z*.5),Size,BreachBrand::Gunmetal*5.f);
+            Mesh->SetRelativeRotation(Placement.GetRotation());
+            MarkerMeshes.Add(Id,Mesh);
+            if (GetNetMode()!=NM_DedicatedServer)
             {
-                const TCHAR* Asset = bItem ? TEXT("Interactive/Searchable/Prop_Crate_Large") :
-                    TEXT("Interactive/Searchable/Prop_Chest");
-                if (AddEnvironmentSkin(*Mesh, Asset, Size))
+                FActorSpawnParameters Spawn;
+                Spawn.Owner=this;
+                Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+                if (auto* Terminal=GetWorld()->SpawnActor<ABreachSupplyTerminal>(Placement.GetLocation(),Placement.Rotator(),Spawn))
                 {
-                    Mesh->SetHiddenInGame(true, false);
+                    Terminal->Build(Marker,Id);
+                    Mesh->SetHiddenInGame(true,false);
+                    SupplyTerminals.Add(Id,Terminal);
                 }
             }
         }
+        else if (Marker.Role == EBreachMarker::Objective)
+        {
+            const FVector Size(76,68,82);
+            auto* Mesh=AddBlock(Marker.Position+FVector(0,0,Size.Z*.5),Size,BreachBrand::OperationalGreen);
+            Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+            Mesh->SetCanEverAffectNavigation(false);
+            MarkerMeshes.Add(Id, Mesh);
+        }
+    }
+    if (!SupplyTerminals.IsEmpty())
+    {
+        RefreshSupplyTerminals();
+        GetWorldTimerManager().SetTimer(SupplyRefreshTimer,this,&ABreachGameState::RefreshSupplyTerminals,.16f,true);
     }
     if (GetNetMode() != NM_DedicatedServer)
     {
+        const bool bModular = Layout.IsPolygonal();
         UMaterialInterface* DoorSteel = LoadObject<UMaterialInterface>(nullptr,
             TEXT("/Game/Breach/FreeAssets/Materials/M_RustSteel.M_RustSteel"), nullptr, LOAD_NoWarn);
+        UMaterialInterface* Alloy = bModular ? LoadObject<UMaterialInterface>(nullptr,
+            BreachArchitectureKit::Alloy, nullptr, LOAD_NoWarn) : nullptr;
+        auto* DoorFace = Alloy ? UMaterialInstanceDynamic::Create(Alloy, this) : nullptr;
+        auto* DoorTrim = Alloy ? UMaterialInstanceDynamic::Create(Alloy, this) : nullptr;
+        if (DoorFace) { DoorFace->SetVectorParameterValue(TEXT("Color"), FLinearColor(.068f,.092f,.101f)); }
+        if (DoorTrim) { DoorTrim->SetVectorParameterValue(TEXT("Color"), FLinearColor(.153f,.191f,.207f)); }
+        auto* Signal = bModular ? LoadObject<UMaterialInterface>(nullptr,
+            BreachArchitectureKit::Lamp, nullptr, LOAD_NoWarn) : nullptr;
+        auto* DetailMesh = bModular ? LoadObject<UStaticMesh>(nullptr,
+            TEXT("/Game/Breach/Environment/Architecture/Modular/SM_IndustrialChamfer.SM_IndustrialChamfer"),
+            nullptr, LOAD_NoWarn) : nullptr;
+        if (bModular && !DetailMesh) { DetailMesh = Cube; }
         for (const auto& Pair : DoorMeshes)
         {
             UStaticMeshComponent& Block = *Pair.Value;
@@ -502,7 +557,35 @@ void ABreachGameState::OnLayout()
             if (auto* Leaf = AddEnvironmentSkin(Block, TEXT("Architecture/Doors/Door_DarkMetal"),
                 FVector(Size.X, FMath::Max(24.0, Size.Y), Size.Z)))
             {
-                if (DoorSteel) { Leaf->SetMaterial(0, DoorSteel); }
+                if (DoorFace) { Leaf->SetMaterial(0, DoorFace); }
+                else if (DoorSteel) { Leaf->SetMaterial(0, DoorSteel); }
+                if (DetailMesh && DoorTrim)
+                {
+                    const FBoxSphereBounds Bounds = DetailMesh->GetBounds();
+                    const FVector Scale = FVector(Size.X*.84, 7, 16) / (Bounds.BoxExtent*2);
+                    for (const double Face : {-1.0, 1.0})
+                    {
+                        for (const double Height : {-.29, .29})
+                        {
+                            UStaticMeshComponent* Rail = NewObject<UStaticMeshComponent>(this);
+                            Rail->SetupAttachment(Leaf);
+                            Rail->SetMobility(EComponentMobility::Movable);
+                            Rail->SetAbsolute(false, false, true);
+                            Rail->SetCollisionProfileName(TEXT("NoCollision"));
+                            Rail->SetCanEverAffectNavigation(false);
+                            Rail->SetCastShadow(false);
+                            Rail->SetStaticMesh(DetailMesh);
+                            Rail->SetMaterial(0, DoorTrim);
+                            const FVector Offset(0, Face*(FMath::Max(24.0,Size.Y)*.5+2.5), Size.Z*Height);
+                            const FVector Position = Block.GetComponentLocation() +
+                                Block.GetComponentQuat().RotateVector(Offset-Bounds.Origin*Scale);
+                            Rail->SetRelativeLocation(Leaf->GetComponentTransform().InverseTransformPosition(Position));
+                            Rail->SetRelativeScale3D(Scale);
+                            Rail->SetCullDistance(4600.f);
+                            Rail->RegisterComponent();
+                        }
+                    }
+                }
                 DoorLeaves.Add(Pair.Key, Leaf);
                 ClosedLeafLocations.Add(Pair.Key, Leaf->GetRelativeLocation());
                 Block.SetHiddenInGame(true, false);
@@ -516,18 +599,47 @@ void ABreachGameState::OnLayout()
                 Trim->SetCanEverAffectNavigation(false);
                 return Trim;
             };
-            for (const double Side : {-1.0, 1.0})
+            if (!bModular)
             {
-                Frame(FVector(Side * 48, 0, 0), FVector(9, Size.Y + 14, Size.Z));
+                for (const double Side : {-1.0, 1.0})
+                {
+                    Frame(FVector(Side * 48, 0, 0), FVector(9, Size.Y + 14, Size.Z));
+                }
             }
-            auto* Header = Frame(FVector(0, 0, 48), FVector(Size.X + 8, Size.Y + 14, 11));
-            if (auto* Paint = Cast<UMaterialInstanceDynamic>(Header->GetMaterial(0)))
+            auto* Header = bModular
+                ? Frame(FVector(0, 0, 50 + 18*100/Size.Z), FVector(62, 95, 5))
+                : Frame(FVector(0, 0, 48), FVector(Size.X + 8, Size.Y + 14, 11));
+            auto* Paint = Signal ? Header->CreateDynamicMaterialInstance(0, Signal) :
+                Cast<UMaterialInstanceDynamic>(Header->GetMaterial(0));
+            if (Paint)
             {
                 DoorHeaderMaterials.Add(Pair.Key, Paint);
             }
         }
     }
     OnDoors();
+}
+
+void ABreachGameState::RefreshSupplyTerminals()
+{
+    const auto* Controller=UGameplayStatics::GetPlayerController(this,0);
+    const auto* Progress=Controller ? Controller->GetPlayerState<ABreachRunPlayerState>() : nullptr;
+    const bool bCanSearch=Progress && bMapReady && Mission!=EBreachMission::Complete &&
+        !Progress->HasSearched(FMath::Max(1,Round));
+    for (const auto& Pair : SupplyTerminals)
+    {
+        const int32 Zone=Layout.Markers[Pair.Key].Zone;
+        Pair.Value->SetAvailability(bCanSearch && Zones.IsValidIndex(Zone) && Zones[Zone].bAccessible);
+    }
+}
+
+void ABreachGameState::PlaySupplyCycle(int32 Marker)
+{
+    if (const auto* Terminal=SupplyTerminals.Find(Marker))
+    {
+        (*Terminal)->SetAvailability(false);
+        (*Terminal)->PlayCycle();
+    }
 }
 
 void ABreachGameState::OnDoors()
@@ -539,6 +651,7 @@ void ABreachGameState::OnDoors()
 void ABreachGameState::SetDoor(int32 Id, EBreachDoorState Value, double FinishAt)
 {
     if (!Doors.IsValidIndex(Id) || Doors[Id] == Value) { return; }
+    const bool bWasLocked = Doors[Id] == EBreachDoorState::Locked;
     if (Value == EBreachDoorState::Opening || Value == EBreachDoorState::Closing)
     {
         DoorAnimationTimes.SetNum(Doors.Num());
@@ -546,6 +659,17 @@ void ABreachGameState::SetDoor(int32 Id, EBreachDoorState Value, double FinishAt
     }
     Doors[Id] = Value;
     ApplyDoorAppearance(Id);
+    const bool bLocked = Value == EBreachDoorState::Locked;
+    if (HasAuthority() && bWasLocked != bLocked)
+    {
+        if (const auto* Block = DoorMeshes.Find(Id))
+        {
+            for (TActorIterator<ABreachInfected> Enemy(GetWorld()); Enemy; ++Enemy)
+            {
+                Enemy->GetCapsuleComponent()->IgnoreComponentWhenMoving(Block->Get(), !bLocked);
+            }
+        }
+    }
     SetActorTickEnabled(DoorLeaves.Num() > 0 && (Doors.Contains(EBreachDoorState::Opening)||Doors.Contains(EBreachDoorState::Closing)));
     ForceNetUpdate();
 }
@@ -590,6 +714,11 @@ void ABreachGameState::ApplyDoorAppearance(int32 Id)
     const EBreachDoorState State = Doors[Id];
     const bool bOpen = State == EBreachDoorState::Open;
     const bool bClosing=State==EBreachDoorState::Closing;
+    const bool bBlocksNavigation = HasAuthority() && State == EBreachDoorState::Locked;
+    if ((*Block)->CanEverAffectNavigation() != bBlocksNavigation)
+    {
+        (*Block)->SetCanEverAffectNavigation(bBlocksNavigation);
+    }
     (*Block)->SetCollisionEnabled(bOpen || bClosing ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
     (*Block)->SetVisibility(!bOpen, true);
     if (const auto* Leaf = DoorLeaves.Find(Id))
@@ -795,7 +924,8 @@ void FBreachSpawnService::Process(FBreachSpawnPlan& Plan, ABreachGameState& Stat
     const auto& Profile = HordeProfile(Config);
     const int32 Capacity = FMath::Clamp(Config.EnemyCapacity, 1, 100);
     const int32 Round = FMath::Max(1, State.Round);
-    const int32 Limit = FMath::Clamp(Profile.InitialActiveLimit +
+    const int32 Relief = OpeningWaveRelief(Round);
+    const int32 Limit = FMath::Clamp(Profile.InitialActiveLimit - (Relief + 1) / 2 +
         FMath::FloorToInt(FMath::Clamp(Profile.ActivePerRound, 0.0f, 8.0f) * FMath::Min(Round - 1, Capacity * 4)) +
         FMath::Clamp(Profile.ActivePerExtraPlayer, 0, Capacity) * (Players.Num() - 1), 1, Capacity);
     if (ActiveRecords.Num() >= Limit) { return; }
@@ -812,17 +942,19 @@ void FBreachSpawnService::Process(FBreachSpawnPlan& Plan, ABreachGameState& Stat
     const FCollisionShape Collision = FCollisionShape::MakeCapsule(Capsule->GetUnscaledCapsuleRadius(), HalfHeight);
     const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
 
-    const double MinDist = FMath::Clamp(Profile.MinSpawnDistance, 800.0f, 1500.0f);
-    const double MaxDist = FMath::Max(MinDist + 100, static_cast<double>(Profile.MaxSpawnDistance));
+    const bool bHorde = Record.Origin == EBreachEnemyOrigin::Horde;
+    const double MinDist = FMath::Clamp(Profile.MinSpawnDistance, 200.0f, 1500.0f);
+    const double MaxDist = FMath::Max(MinDist + 100, static_cast<double>(bHorde ?
+        FMath::Min(Profile.MaxSpawnDistance, Profile.MaxHordeSpawnDistance) : Profile.MaxSpawnDistance));
     const double MinSq = FMath::Square(MinDist), MaxSq = FMath::Square(MaxDist);
-    const auto InRange = [&](const FVector& Point)
+    const auto NearestDistanceSquared = [&](const FVector& Point)
     {
         double Nearest = TNumericLimits<double>::Max();
         for (const ABreachPlayer* Player : Players)
         {
             Nearest = FMath::Min(Nearest, FVector::DistSquared2D(Point, Player->GetActorLocation()));
         }
-        return Nearest >= MinSq && Nearest <= MaxSq;
+        return Nearest;
     };
     FCollisionQueryParams ViewQuery(SCENE_QUERY_STAT(BreachSpawnVisibility), false);
     TArray<FVector, TInlineAllocator<6>> Goals;
@@ -838,54 +970,63 @@ void FBreachSpawnService::Process(FBreachSpawnPlan& Plan, ABreachGameState& Stat
     }
 
     int32 BestMarker = INDEX_NONE;
+    int32 BestZone = INDEX_NONE;
     FVector BestPosition = FVector::ZeroVector;
-    int32 BestScore = -1;
+    double BestScore = -TNumericLimits<double>::Max();
     const int32 Budget = FMath::Clamp(Profile.CandidatesPerAttempt, 1, 128);
     int32 Checked = 0;
-    FBox2D StartBounds(ForceInit);
-    if (State.Layout.IsPolygonal() && !State.Layout.Chunks.IsEmpty())
+    const auto CanSpawnIn = [&](int32 Zone)
     {
-        for (const FVector2D& Point : State.Layout.Chunks[0].Outline) { StartBounds += Point; }
-    }
-    const bool bStartFallback = Record.Origin == EBreachEnemyOrigin::Horde && Plan.bSearchedForSafeSpawn &&
-        StartBounds.bIsValid && !Players.ContainsByPredicate([&](const ABreachPlayer* Player)
+        return State.Zones.IsValidIndex(Zone) && (bHorde || State.Zones[Zone].bAccessible) &&
+            (!State.Operation || State.Operation->CanSpawnIn(Zone));
+    };
+    const auto ConsiderSpawn = [&](const FVector& Point, int32 Zone, int32 MarkerId, double Extent)
+    {
+        FNavLocation Origin;
+        if (!Nav->ProjectPointToNavigation(Point, Origin, FVector(Extent, Extent, 110))) { return; }
+        const double DistanceSq = NearestDistanceSquared(Origin.Location);
+        if (DistanceSq < MinSq || DistanceSq > MaxSq) { return; }
+
+        FHitResult Floor;
+        if (!World.LineTraceSingleByChannel(Floor, Origin.Location + FVector(0,0,45),
+            Origin.Location - FVector(0,0,45), ECC_Visibility) ||
+            Floor.GetActor() != &State || Floor.ImpactNormal.Z < .7f) { return; }
+        const FVector Spawn = Floor.ImpactPoint + FVector(0, 0, HalfHeight + 3);
+        const ESpawnView View = SpawnVisibility(World, Profile, Spawn, HalfHeight, Players, ViewQuery);
+        if (View == ESpawnView::Rejected) { return; }
+        const bool bRepeated = MarkerId == LastMarker ||
+            (bHasLastSpawnPosition && FVector::DistSquared2D(Spawn, LastSpawnPosition) < FMath::Square(160.0));
+        FRandomStream MarkerDraw(BreachMap::DeriveSeed(State.Layout.WorldSeed, "SpawnPoint",
+            static_cast<int32>(HashCombineFast(GetTypeHash(Request.Id), GetTypeHash(MarkerId)))));
+        const double LongApproachPenalty = bHorde ? FMath::Max(0.0, (FMath::Sqrt(DistanceSq) - 2400.0) / 800.0) : 0.0;
+        const double Score = 2.0 * static_cast<int32>(View) + MarkerDraw.FRandRange(0.0f, 2.5f) -
+            (Zone == LastSpawnZone ? 1.0 : 0.0) - (bRepeated ? 3.0 : 0.0) - LongApproachPenalty;
+        if (Score <= BestScore || World.OverlapBlockingTestByChannel(Spawn, FQuat::Identity,
+            Capsule->GetCollisionObjectType(), Collision, FCollisionQueryParams::DefaultQueryParam, Responses) ||
+            !Goals.ContainsByPredicate([&](const FVector& Goal) { return HasPath(World, Origin.Location, Goal, MaxDist * 1.4); }))
         {
-            return !StartBounds.IsInsideOrOn(FVector2D(Player->GetActorLocation()));
-        });
+            return;
+        }
+        BestScore = Score;
+        BestMarker = MarkerId;
+        BestZone = Zone;
+        BestPosition = Spawn;
+    };
+
     for (int32 Scanned = 0; Scanned < Request.Markers.Num() && Checked < Budget; ++Scanned)
     {
         const int32 MarkerId = Request.Markers[Request.Cursor];
         Request.Cursor = (Request.Cursor + 1) % Request.Markers.Num();
         const auto& Marker = State.Layout.Markers[MarkerId];
-        if (!State.Zones[Marker.Zone].bAccessible || !InRange(Marker.Position) ||
-            (State.Operation && !State.Operation->CanSpawnIn(Marker.Zone))) { continue; }
+        const double DistanceSq = NearestDistanceSquared(Marker.Position);
+        if (!CanSpawnIn(Marker.Zone) || DistanceSq < MinSq || DistanceSq > MaxSq) { continue; }
         ++Checked;
         const double Extent = State.Layout.IsPolygonal() ? (Marker.Zone == 0 ? 75 : 28) : 55;
-        FNavLocation Origin;
-        if (!Nav->ProjectPointToNavigation(Marker.Position, Origin, FVector(Extent, Extent, 110)) ||
-            !InRange(Origin.Location)) { continue; }
-
-        FHitResult Floor;
-        if (!World.LineTraceSingleByChannel(Floor, Origin.Location + FVector(0,0,45),
-            Origin.Location - FVector(0,0,45), ECC_Visibility) ||
-            Floor.GetActor() != &State || Floor.ImpactNormal.Z < .7f) { continue; }
-        const FVector Spawn = Floor.ImpactPoint + FVector(0, 0, HalfHeight + 3);
-        const ESpawnView View = SpawnVisibility(World, Profile, Spawn, HalfHeight, Players, ViewQuery);
-        if (View == ESpawnView::Rejected && !(bStartFallback && Marker.Zone == 0)) { continue; }
-        const int32 Score = 2 * static_cast<int32>(View) + (MarkerId != LastMarker ? 1 : 0);
-        if (Score <= BestScore || World.OverlapBlockingTestByChannel(Spawn, FQuat::Identity,
-            Capsule->GetCollisionObjectType(), Collision, FCollisionQueryParams::DefaultQueryParam, Responses) ||
-            !Goals.ContainsByPredicate([&](const FVector& Goal) { return HasPath(World, Origin.Location, Goal); }))
-        {
-            continue;
-        }
-        BestScore = Score;
-        BestMarker = MarkerId;
-        BestPosition = Spawn;
-        if (Score == 5) { break; }
+        ConsiderSpawn(Marker.Position, Marker.Zone, MarkerId, Extent);
+        if (BestScore >= 6.35) { break; }
     }
 
-    if (BestMarker != INDEX_NONE)
+    if (BestZone != INDEX_NONE)
     {
         ABreachInfected* EnemyActor = World.SpawnActorDeferred<ABreachInfected>(Class,
             FTransform(BestPosition), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding);
@@ -897,12 +1038,20 @@ void FBreachSpawnService::Process(FBreachSpawnPlan& Plan, ABreachGameState& Stat
             {
                 Record.State = EBreachEnemyState::Spawned;
                 Record.Marker = BestMarker;
-                Record.Zone = State.Layout.Markers[BestMarker].Zone;
+                Record.Zone = BestZone;
                 Record.SpawnedAt = Now;
                 Record.Actor = EnemyActor;
                 LastMarker = BestMarker;
-                Plan.bSearchedForSafeSpawn = false;
-                NextSpawnAt = Now + SpawnDelay(Profile, Round);
+                LastSpawnZone = BestZone;
+                LastSpawnPosition = BestPosition;
+                bHasLastSpawnPosition = true;
+                ++Plan.Spawned;
+                const int32 GroupSize = FMath::Clamp(Profile.InitialGroupSize +
+                    (Round - 1) / FMath::Max(1, Profile.GroupGrowthRounds), 1, FMath::Max(1, Profile.MaxGroupSize));
+                const float ExtraDelay = bHorde && Plan.Spawned % GroupSize == 0 ?
+                    FMath::Max(0.f, Profile.GroupPause) : 0.f;
+                const float OpeningDelay = bHorde ? .10f * Relief : 0.f;
+                NextSpawnAt = Now + SpawnDelay(Profile, Round) + OpeningDelay + ExtraDelay;
                 ActiveRecords.Add(Request.Id);
                 if (Record.Origin == EBreachEnemyOrigin::Horde) { ++ActiveHordeRounds.FindOrAdd(Record.Round); }
                 UE_LOG(LogBreachSession, Verbose, TEXT("Enemy %d spawned at marker %d"), Request.Id, BestMarker);
@@ -911,7 +1060,6 @@ void FBreachSpawnService::Process(FBreachSpawnPlan& Plan, ABreachGameState& Stat
             }
         }
     }
-    Plan.bSearchedForSafeSpawn = true;
     Plan.RetryAt = Now + FMath::Max(.1f, Profile.SpawnRetryDelay);
     if (Plan.Pending.Num() > 1)
     {
@@ -1071,8 +1219,11 @@ void FBreachHordeDirector::PlanRound(int32 SessionSeed, ABreachGameState& State,
 
     const int32 Round = State.Round + 1;
     const int32 Budget = FMath::Clamp(Profile.MaxRoundSize, 1, 300);
-    const int32 Base = FMath::Clamp(FMath::FloorToInt(FMath::Clamp(Profile.EnemiesPerRound, 0.0f, 10.0f) *
-        FMath::Min(Round - 1, 300)) + FMath::Clamp(Profile.InitialEnemies, 1, Budget) +
+    const int32 Progress = FMath::Min(Round - 1, 300);
+    const int32 GrowthSteps = Progress / FMath::Max(1, Profile.GrowthStepRounds);
+    const int32 Base = FMath::Clamp(FMath::FloorToInt(FMath::Clamp(Profile.EnemiesPerRound, 0.0f, 10.0f) * Progress) +
+        GrowthSteps * FMath::Clamp(Profile.EnemiesPerGrowthStep, 0, Budget) +
+        FMath::Clamp(Profile.InitialEnemies, 1, Budget) - OpeningWaveRelief(Round) +
         FMath::Clamp(Profile.EnemiesPerExtraPlayer, 0, Budget) * (Players.Num()-1), 1, Budget);
     const int32 Count = FMath::Clamp(Spawns.Difficulty.ScaleCount(Base), 1, Budget);
     const FThreatSnapshot Threat = TeamThreat(State);

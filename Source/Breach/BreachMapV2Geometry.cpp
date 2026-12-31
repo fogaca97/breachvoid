@@ -1,4 +1,5 @@
 #include "BreachMapV2Catalog.h"
+#include "BreachSurvival.h"
 #include "Algo/Reverse.h"
 
 namespace BreachMapV2
@@ -99,14 +100,7 @@ namespace
         return Turn(A, B, P) >= 0 && Turn(B, C, P) >= 0 && Turn(C, A, P) >= 0;
     }
 
-    struct FFootprint
-    {
-        FBox2D Bounds = FBox2D(ForceInit);
-        TArray<int32> Triangles;
-        double Area = 0;
-        double Clearance = 0;
-        FVector2D Interior = FVector2D::ZeroVector;
-    };
+    using FFootprint = FLayoutPolygon;
 
     double ClearDistance(const TArray<FVector2D>& Points, const FVector2D& P)
     {
@@ -621,6 +615,8 @@ namespace
             }
             const double SpawnAngle = SpawnRandom.Unit() * UE_HALF_PI;
             TArray<FVector2D> EnemyPoints;
+            const int32 EnemyLimit = Map.GeneratorVersion >= 8 ? (Chunk.Id == 0 ? 22 : 14) :
+                (Chunk.Id == 0 ? 42 : 28);
             for (int32 Side = 0; Side < 12; ++Side)
             {
                 const double Radians = Chunk.Angle + SpawnAngle + Side * UE_PI / 6;
@@ -659,7 +655,7 @@ namespace
                     MakeArrayView(StartSpacing) : MakeArrayView(NormalSpacing);
                 for (const double Along : Spacing)
                 {
-                    if (EnemyPoints.Num() >= (Chunk.Id == 0 ? 42 : 28)) { break; }
+                    if (EnemyPoints.Num() >= EnemyLimit) { break; }
                     const FVector2D P = Quantize(FMath::Lerp(A, B, Along) + Inward * 135);
                     if (!Contains(Chunk.Outline, Triangles, P) || ClearDistance(Chunk.Outline, P) < 85 ||
                         EnemyPoints.ContainsByPredicate([&](const FVector2D& Other)
@@ -700,6 +696,8 @@ namespace
     bool PlaceLootBoxes(FBreachMapDescriptor& Map, uint64 Seed,
         const TMap<FName, FBreachLootBoxWeights>& Weights, FString& Error)
     {
+        const bool bArchitectural = Map.GeneratorVersion >= 8;
+        TMap<int32, FVector2D> BoxPositions;
         for (const FBreachChunk& Chunk : Map.Chunks)
         {
             if (Chunk.Coverage != 0 || !Chunk.Corridor.IsEmpty()) { continue; }
@@ -712,21 +710,24 @@ namespace
             FFootprint Footprint;
             if (!DescribeFootprint(Chunk.Outline, Footprint, false)) { return false; }
             FPcg PositionRandom(Seed, "LootBoxPosition", Chunk.Id);
-            const auto TryPosition = [&](FVector2D Point)
+            const auto TryPosition = [&](FVector2D Point, bool bTight = false)
             {
                 Point = Quantize(Point);
-                if (!Contains(Chunk.Outline, Footprint.Triangles, Point) || ClearDistance(Chunk.Outline, Point) < 105 ||
+                if (!Contains(Chunk.Outline, Footprint.Triangles, Point) ||
+                    ClearDistance(Chunk.Outline, Point) < (bTight ? 70 : 105) ||
                     Map.Markers.ContainsByPredicate([&](const FBreachMapMarker& Marker)
                     {
+                        if (bArchitectural && (Marker.Role == EBreachMarker::Horde ||
+                            Marker.Role == EBreachMarker::Encounter)) { return false; }
                         return Marker.Zone == Chunk.Id && FVector2D::DistSquared(Point, FVector2D(Marker.Position)) <
-                            FMath::Square(155.0);
+                            FMath::Square(bTight ? 120.0 : 155.0);
                     }) || Map.Connections.ContainsByPredicate([&](const FBreachConnection& Door)
                     {
                         if (Door.A != Chunk.Id && Door.B != Chunk.Id) { return false; }
                         const FVector2D Delta = Point - Door.Opening;
                         const double Along = FMath::Clamp(FVector2D::DotProduct(Delta, Door.Tangent),
                             -Door.Size.X * .5, Door.Size.X * .5);
-                        return (Delta - Door.Tangent * Along).SizeSquared() < FMath::Square(250.0);
+                        return (Delta - Door.Tangent * Along).SizeSquared() < FMath::Square(bTight ? 150.0 : 250.0);
                     }))
                 {
                     return false;
@@ -739,6 +740,7 @@ namespace
                 Marker.Position = FVector(Point, 0);
                 Marker.LootBox = Roll < Row->Miscellaneous ? EBreachLootBox::Miscellaneous :
                     Roll < Row->Miscellaneous + Row->Weapon ? EBreachLootBox::Weapon : EBreachLootBox::Item;
+                if (bArchitectural) { BoxPositions.Add(Chunk.Id, Point); }
                 return true;
             };
             bool bPlaced = false;
@@ -761,12 +763,32 @@ namespace
                     bPlaced = TryPosition(Footprint.Bounds.Min + Footprint.Bounds.GetSize() * FVector2D(X / 20.0, Y / 20.0));
                 }
             }
+            if (bArchitectural && !bPlaced)
+            {
+                for (int32 Y = 1; Y < 24 && !bPlaced; ++Y)
+                {
+                    for (int32 X = 1; X < 24 && !bPlaced; ++X)
+                    {
+                        bPlaced = TryPosition(Footprint.Bounds.Min +
+                            Footprint.Bounds.GetSize() * FVector2D(X / 24.0, Y / 24.0), true);
+                    }
+                }
+            }
             if (!bPlaced)
             {
                 Error = FString::Printf(TEXT("Seed %llu, sala %d (%s): sem posição livre para a caixa."), Seed, Chunk.Id, *Chunk.Room);
                 UE_CLOG(!UE_BUILD_SHIPPING, LogTemp, Warning, TEXT("%s"), *Error);
                 return false;
             }
+        }
+        if (bArchitectural)
+        {
+            Map.Markers.RemoveAll([&](const FBreachMapMarker& Marker)
+            {
+                if (Marker.Role != EBreachMarker::Horde && Marker.Role != EBreachMarker::Encounter) { return false; }
+                const FVector2D* Box = BoxPositions.Find(Marker.Zone);
+                return Box && FVector2D::DistSquared(*Box, FVector2D(Marker.Position)) < FMath::Square(155.0);
+            });
         }
         return true;
     }
@@ -900,8 +922,9 @@ bool Validate(const FBreachMapDescriptor& Map, FString& Error)
     const int32 Count = Map.Chunks.Num();
     const bool bHasHeights = Map.GeneratorVersion >= 3;
     const int32 AllowedTallCeiling = Map.GeneratorVersion >= 4 ? TallCeiling : 600;
-    if (!Map.IsPolygonal() || Map.GeneratorVersion < 2 || Map.GeneratorVersion > Generator || Count != Map.TargetChunks ||
-        Count < 6 || Count > 65 || Count < Map.MinChunks || Count > Map.MaxChunks ||
+    const bool bArchitectural = Map.GeneratorVersion >= 8;
+    if (!Map.IsPolygonal() || Map.GeneratorVersion < 2 || Map.GeneratorVersion > 9 || Count != Map.TargetChunks ||
+        Count < 6 || Count > (bArchitectural ? 256 : 65) || Count < Map.MinChunks || Count > Map.MaxChunks ||
         Map.Zones.Num() != Count || Map.Wings.IsEmpty() || Map.Wings.Num() > 7 ||
         Map.Parameters.Num() != (bHasHeights ? ParameterCount : TallRooms) || Map.FloorHeight <= 240)
     {
@@ -1004,6 +1027,142 @@ bool Validate(const FBreachMapDescriptor& Map, FString& Error)
         {
             Error = TEXT("Mapa desconectado ou objetivos fora de ordem."); return false;
         }
+    }
+    return true;
+}
+
+bool DescribePolygon(const TArray<FVector2D>& Points, FLayoutPolygon& Shape, bool bFindInterior)
+{
+    Shape = {};
+    return DescribeFootprint(Points, Shape, bFindInterior);
+}
+
+bool IntersectsPolygon(const TArray<FVector2D>& A, const FLayoutPolygon& SA,
+    const TArray<FVector2D>& B, const FLayoutPolygon& SB)
+{
+    return Overlap(A, SA, B, SB);
+}
+
+bool AddPlannedDoor(FBreachMapDescriptor& Map, int32 Parent, int32 ParentEdge, int32 Child, int32 ChildEdge,
+    int32 Minimum, uint64 Seed)
+{
+    FShared Shared;
+    if (!SharedEdge(Map.Chunks[Parent].Outline, ParentEdge, Map.Chunks[Child].Outline, ChildEdge, Shared) ||
+        Shared.High - Shared.Low < Minimum + 50) { return false; }
+    FPcg Openings(Seed, "ArchitecturalDoor", Child);
+    const auto& Outline = Map.Chunks[Parent].Outline;
+    const FVector2D Origin = Outline[ParentEdge];
+    const FVector2D Axis = (Outline[(ParentEdge+1)%Outline.Num()] - Origin).GetSafeNormal();
+    const double Width = Shared.High - Shared.Low >= FMath::Max(400,Minimum+50) ? FMath::Max(320,Minimum) : Minimum;
+    const double Mid = Openings.Between(Shared.Low + Width / 2 + 25, Shared.High - Width / 2 - 25);
+    auto& Door = Map.Connections.AddDefaulted_GetRef();
+    Door.A = Parent; Door.B = Child;
+    Door.SocketA = SocketId(ParentEdge); Door.SocketB = SocketId(ChildEdge);
+    Door.Opening = Quantize(Origin + Axis * Mid);
+    Door.Tangent = Axis;
+    Door.Size = FVector2D(Width, 240);
+    return true;
+}
+
+void AddArchitecturalConnections(const FCatalog& Catalog, uint64 Seed, FBreachMapDescriptor& Map)
+{
+    FPcg LoopsStream(Seed, "V6OptionalConnections", Map.AttemptIndex);
+    FPcg Openings(Seed, "V6Openings", Map.AttemptIndex);
+    const TArray<FContact> Touching = Contacts(Map);
+    for (const FContact& Contact : Touching)
+    {
+        if (Contact.Shared.High - Contact.Shared.Low < SharedMinimum || !LoopsStream.Percent(Map.Parameters[Loops]) ||
+            Map.Connections.ContainsByPredicate([&](const FBreachConnection& Door)
+            {
+                return (Door.A == Contact.A && Door.B == Contact.B) || (Door.A == Contact.B && Door.B == Contact.A);
+            })) { continue; }
+        if (Map.GeneratorVersion>=9)
+        {
+            const int32 Width=Map.Connections.IsEmpty() ? 300 : FMath::Max(300,FMath::FloorToInt(Map.Connections[0].Size.X));
+            AddPlannedDoor(Map,Contact.A,Contact.Shared.EdgeA,Contact.B,Contact.Shared.EdgeB,Width,Seed);
+        }
+        else { AddConnection(Map, Contact.A, Contact.B, Contact.Shared, Openings); }
+    }
+    FPcg Windows(Seed, "V6Windows", Map.AttemptIndex);
+    BuildWalls(Catalog, Touching, Map, Windows);
+}
+
+bool FinishArchitecturalLayout(const FRequest& Request, const FCatalog& Catalog, FBreachMapDescriptor& Map, FString& Error)
+{
+    TMap<FName, FBreachLootBoxWeights> LootWeights;
+    if (!ReadLootWeights(Catalog, Request, LootWeights, Error)) { return false; }
+    AdaptGameplay(Map, Request.Seed ^ static_cast<uint64>(Request.InsertionRoll));
+    if (!PlaceLootBoxes(Map, Request.Seed, LootWeights, Error) || !Validate(Map, Error)) { return false; }
+    if (!Request.bSurvival) { return true; }
+    // An edge ascending the traversal tree gets its card on the already accessible side.
+    TArray<int32> Depth, Gate;
+    Depth.Init(MAX_int32, Map.Chunks.Num());
+    Gate.Init(MAX_int32, Map.Chunks.Num());
+    for (int32 Stage = 0; Stage < 3; ++Stage)
+    {
+        TArray<int32> Queue{0};
+        TBitArray<> Seen(false, Map.Chunks.Num());
+        Seen[0] = true;
+        Depth[0] = Gate[0] = 0;
+        TArray<int32> Dist;
+        Dist.Init(0, Map.Chunks.Num());
+        for (int32 I = 0; I < Queue.Num(); ++I)
+        {
+            const int32 Id = Queue[I];
+            for (const auto& Door : Map.Connections)
+            {
+                if (static_cast<int32>(Door.Rule) > Stage) { continue; }
+                const int32 Next = Door.A == Id ? Door.B : Door.B == Id ? Door.A : INDEX_NONE;
+                if (Next == INDEX_NONE || Seen[Next]) { continue; }
+                Seen[Next] = true;
+                Dist[Next] = Dist[Id] + 1;
+                if (Gate[Next] == MAX_int32)
+                {
+                    Gate[Next] = Stage;
+                    Depth[Next] = Dist[Next];
+                }
+                Queue.Add(Next);
+            }
+        }
+    }
+    const auto* Settings = GetDefault<UBreachSurvivalSettings>();
+    FPcg Doors(Request.Seed, "V6DoorMethods", Map.AttemptIndex);
+    Map.PlannedCardsByDoor.Init(FVector::ZeroVector, Map.Connections.Num());
+    TArray<FVector2D> Cards;
+    for (int32 Id = 0; Id < Map.Connections.Num(); ++Id)
+    {
+        const auto& Door = Map.Connections[Id];
+        const int32 Roll = Doors.Index(100);
+        EBreachDoorMethod Method = Roll < Settings->CardWeight ? EBreachDoorMethod::Card :
+            Roll < Settings->CardWeight + Settings->ForcedWeight ? EBreachDoorMethod::Forced : EBreachDoorMethod::Manual;
+        if (Method == EBreachDoorMethod::Card)
+        {
+            const bool bFromA = Gate[Door.A] == Gate[Door.B] ? Depth[Door.A] <= Depth[Door.B] : Gate[Door.A] < Gate[Door.B];
+            const auto& Source = Map.Chunks[bFromA ? Door.A : Door.B];
+            FPcg Position(Request.Seed, "V6CardPosition", Id);
+            const double StartAngle = Position.Unit() * 2 * UE_PI;
+            TArray<int32> Triangles;
+            Triangulate(Source.Outline, Triangles);
+            Method = EBreachDoorMethod::Forced;
+            for (int32 Try = 0; Try < 40; ++Try)
+            {
+                const double Angle = StartAngle + Try * 2.399963;
+                const FVector2D Point = Quantize(Source.Interior + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) *
+                    (110. + 20. * (Try % 22)));
+                if (!Contains(Source.Outline, Triangles, Point) || ClearDistance(Source.Outline, Point) < 80 ||
+                    Cards.ContainsByPredicate([&](FVector2D Other) { return FVector2D::DistSquared(Other, Point) < 6400; }) ||
+                    Map.Markers.ContainsByPredicate([&](const FBreachMapMarker& Marker)
+                    {
+                        return Marker.Zone == Source.Id && FVector2D::DistSquared(FVector2D(Marker.Position),Point) <
+                            (Marker.Role == EBreachMarker::PlayerStart ? 14400 : 3600);
+                    })) { continue; }
+                Map.PlannedCardsByDoor[Id] = FVector(Point, 16);
+                Cards.Add(Point);
+                Method = EBreachDoorMethod::Card;
+                break;
+            }
+        }
+        Map.PlannedDoorMethods.Add(static_cast<uint8>(Method));
     }
     return true;
 }

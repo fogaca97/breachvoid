@@ -8,6 +8,14 @@ Use a direção Dark Fantasy / Horror nos próximos personagens, equipamentos, i
 - **Inimigos.** Parta da ficha de cada criatura para definir anatomia, locomoção, função, ataques e vulnerabilidades. Diferencie anatomia, silhueta e paleta. Use a prancha de referência abaixo quando o pedido incluir concept art.
 - **Cenários e objetos.** Aplique a linguagem facetada à arquitetura, ao mobiliário e aos objetos. Use materiais adequados ao local e mantenha acessos, obstáculos e elementos interativos distinguíveis.
 
+### Instalações industriais
+
+O laboratório S13 é a referência para os interiores. Combine concreto industrial claro e fosco nas paredes com aço escuro nas junções, faixas vinho nos setores técnicos e amarelo de segurança nos acessos. Preserve os chanfros largos das molduras e a silhueta dos pilares inclinados.
+
+Mantenha visíveis os dutos retangulares, as eletrocalhas e os suportes das luminárias suspensas. Use luz branca nas áreas de trabalho, luz âmbar nos acessos e reflexos suaves no concreto do piso. Concentre a sujeira e o desgaste nas juntas, quinas e demarcações.
+
+Priorize bancadas e equipamentos nas extremidades. Use ilhas somente onde a circulação e o combate permitem. Nos laboratórios e nas áreas de contenção, combine vidro de observação, molduras metálicas e iluminação interna que revele o volume atrás do vidro.
+
 ## Referência recebida — prompt de concept art de criaturas
 
 O texto abaixo é referência de produção para pedidos futuros de concept art.

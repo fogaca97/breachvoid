@@ -34,6 +34,7 @@ class ABreachMenuController : public APlayerController
 public:
     void StartCombat(const FBreachMapDescriptor& Manifest);
     UFUNCTION(Exec) void BreachSimularSeeds(int32 Count, FString FirstSeed);
+    UFUNCTION(Exec) void BreachSimularParametro(int32 Parameter, int32 Count, FString FirstSeed);
     BreachMatch::FSetup& GetMatchSetup() { return MatchSetup; }
     bool ValidateMatch() const;
     void ExitGame();

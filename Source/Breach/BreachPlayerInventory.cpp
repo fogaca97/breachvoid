@@ -1,6 +1,7 @@
 #include "BreachPrototype.h"
 #include "BreachSurvival.h"
 #include "BreachInventoryLayout.h"
+#include "BreachInterfaceAudio.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -188,13 +189,19 @@ bool ABreachPlayer::HasLuckyNecklace() const
 
 void ABreachPlayer::ToggleInventory()
 {
-    if (bInventoryOpen) { CloseInventory(); return; }
+    if (bInventoryOpen)
+    {
+        CloseInventory();
+        BreachInterfaceAudio::Play(this, BreachInterfaceAudio::EEvent::Close);
+        return;
+    }
     auto* PC = Cast<APlayerController>(Controller);
     const auto* State = GetWorld()->GetGameState<ABreachGameState>();
     if (Health <= 0 || !PC || !State || !State->bMapReady || State->Mission == EBreachMission::Complete) { return; }
     ReleaseHeldActions();
     bMapOpen = false;
     bInventoryOpen = true;
+    BreachInterfaceAudio::Play(this, BreachInterfaceAudio::EEvent::Open);
     InventorySelection = ActiveWeaponSlot == INDEX_NONE ? WeaponSlotCount : ActiveWeaponSlot;
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
@@ -215,6 +222,7 @@ void ABreachPlayer::ToggleMap()
         ReleaseHeldActions();
     }
     bMapOpen = !bMapOpen;
+    BreachInterfaceAudio::Play(this, bMapOpen ? BreachInterfaceAudio::EEvent::Open : BreachInterfaceAudio::EEvent::Close);
 }
 
 void ABreachPlayer::CloseInventory()

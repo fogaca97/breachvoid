@@ -1,4 +1,5 @@
 #include "BreachMenuWidget.h"
+#include "../BreachInterfaceAudio.h"
 #include "../BreachBrand.h"
 #include "../BreachSession.h"
 
@@ -162,6 +163,7 @@ void UBreachMenuWidget::AddRow(const FString& Text, FName Callback, int32 Choice
     Content->SetVerticalAlignment(VAlign_Fill);
     RowsPanel->AddChildToVerticalBox(Button)->SetPadding(FMargin(0, 0, 0, 4));
 
+    Button->OnClicked.AddDynamic(this, &UBreachMenuWidget::PlayRowSound);
     if (Choice != INDEX_NONE)
     {
         Button->OnPick = [this, Choice] { PreviewChoice(Choice); };
@@ -177,6 +179,11 @@ void UBreachMenuWidget::AddRow(const FString& Text, FName Callback, int32 Choice
     Markers.Add(Marker);
     Labels.Add(Label);
     RowChoices.Add(Choice);
+}
+
+void UBreachMenuWidget::PlayRowSound()
+{
+    BreachInterfaceAudio::Play(this, BreachInterfaceAudio::EEvent::Confirm);
 }
 
 void UBreachMenuWidget::BuildPage(EPage Page)

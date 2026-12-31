@@ -1,4 +1,5 @@
 #include "BreachMapV2Catalog.h"
+#include "BreachMapV6.h"
 
 #include "Dom/JsonObject.h"
 #include "Kismet/GameplayStatics.h"
@@ -172,6 +173,22 @@ bool BreachMapV2::ReadSeed(const FString& Text, uint64& Seed)
 FString BreachMapV2::Options(const FRequest& Request)
 {
     FString Result = FString::Printf(TEXT("MapSeed=%llu?MapSize=%d"), Request.Seed, Request.Size);
+    if (Request.Version != 0) { Result += FString::Printf(TEXT("?MapGenerator=%d"), Request.Version); }
+    if (Request.Version != 5)
+    {
+        Result += FString::Printf(TEXT("?MapOrganization=%d?MapPreset=%d?MapInsertion=%d"),
+            Request.Organization, Request.Preset, Request.InsertionRoll);
+        if (Request.PreferredAttempt != INDEX_NONE)
+        {
+            Result += FString::Printf(TEXT("?MapCandidate=%d"), Request.PreferredAttempt);
+        }
+        if (!Request.Architectural.IsEmpty())
+        {
+            TArray<FString> Extra;
+            for (int32 Value : Request.Architectural) { Extra.Add(FString::FromInt(Value)); }
+            Result += TEXT("?MapArchitecture=") + FString::Join(Extra, TEXT(","));
+        }
+    }
     if (!Request.Overrides.IsEmpty())
     {
         FString Values;
@@ -198,6 +215,27 @@ bool BreachMapV2::ReadOptions(int32 Profile, const FString& OptionsText, FReques
         Error = TEXT("Seed ou tamanho inválido.");
         return false;
     }
+    const auto Read = [&](const TCHAR* Name, int32& Target)
+    {
+        const FString Value = UGameplayStatics::ParseOption(OptionsText, Name);
+        return Value.IsEmpty() || LexTryParseString(Target, *Value);
+    };
+    if (!Read(TEXT("MapGenerator"), Request.Version) || !Read(TEXT("MapOrganization"), Request.Organization) ||
+        !Read(TEXT("MapPreset"), Request.Preset) || !Read(TEXT("MapInsertion"), Request.InsertionRoll) ||
+        !Read(TEXT("MapCandidate"), Request.PreferredAttempt) ||
+        (Request.Version != 0 && Request.Version != 5 && Request.Version != 6))
+    {
+        Error = TEXT("Configuração da versão do gerador inválida.");
+        return false;
+    }
+    TArray<FString> Extra;
+    UGameplayStatics::ParseOption(OptionsText, TEXT("MapArchitecture")).ParseIntoArray(Extra,TEXT(","));
+    for (const FString& Value : Extra)
+    {
+        int32 Number;
+        if (!LexTryParseString(Number,*Value)) { Error=TEXT("Parâmetro arquitetônico inválido."); return false; }
+        Request.Architectural.Add(Number);
+    }
     TArray<FString> Values;
     UGameplayStatics::ParseOption(OptionsText, TEXT("MapParams")).ParseIntoArray(Values, TEXT(","));
     for (const FString& Value : Values)
@@ -207,6 +245,13 @@ bool BreachMapV2::ReadOptions(int32 Profile, const FString& OptionsText, FReques
         Request.Overrides.Add(Number);
     }
     return true;
+}
+
+bool BreachMapV2::GenerateSelected(const FRequest& Request, FBreachMapDescriptor& Out, FString& Error,
+    const TAtomic<bool>* Cancel)
+{
+    const bool bLegacy = Request.Version == 5 || (Request.Version == 0 && GetDefault<UBreachMapV6Settings>()->bUseLegacyV5);
+    return bLegacy ? Generate(Request, Out, Error, Cancel) : BreachMapV6::Generate(Request, Out, Error, Cancel);
 }
 
 bool UBreachMapTravel::Consume(const FString& Hash, int32 Profile, FBreachMapDescriptor& Out)

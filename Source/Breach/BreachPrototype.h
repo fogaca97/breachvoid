@@ -93,6 +93,7 @@ public:
     int32 GetActiveWeaponSlot() const { return ActiveWeaponSlot; }
 
     UFUNCTION(Client, Reliable) void ClientFeedback(const FString& Message, bool bRecoil, bool bBite = false);
+    UFUNCTION(Client, Reliable) void ClientSupplyCycle(int32 Marker);
     UFUNCTION(NetMulticast, Unreliable) void MulticastWeaponShot(int32 WeaponIndex, FVector_NetQuantize Location,
         FVector_NetQuantizeNormal Direction);
     UFUNCTION(Exec) void BreachMapDebug();
@@ -207,6 +208,9 @@ private:
 
     float GetReloadDuration() const;
     float VisualRecoil = 0.0f;
+    float VisualRecoilSide = 0.f;
+    uint8 RecoilPatternIndex = 0;
+    float WeaponWallPose = 0.0f;
     float CameraRecoil = 0.0f;
     float ShotRecoilAge = 0.f;
     float ShotRecoilSide = 1.f;

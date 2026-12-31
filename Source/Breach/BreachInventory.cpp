@@ -256,6 +256,21 @@ void ABreachPickup::ApplyAppearance()
     {
         Mesh = Override->LoadSynchronous();
     }
+    if (!Mesh && bAmmoCrate)
+    {
+        Mesh = LoadObject<UStaticMesh>(nullptr,
+            TEXT("/Game/Breach/Environment/Interactive/Searchable/Prop_Crate_Large.Prop_Crate_Large"),nullptr,LOAD_NoWarn);
+        if (Mesh)
+        {
+            const auto Bounds = Mesh->GetBounds();
+            const FVector Scale = FVector(36,26,28)/Bounds.BoxExtent.ComponentMax(FVector(1));
+            Body->EmptyOverrideMaterials();
+            Body->SetStaticMesh(Mesh);
+            Body->SetRelativeScale3D(Scale);
+            Body->SetRelativeLocation(-Bounds.Origin*Scale);
+            return;
+        }
+    }
     if (!Mesh)
     {
         if (const TCHAR* Id = BreachVisuals::ItemId(Item.Kind))
