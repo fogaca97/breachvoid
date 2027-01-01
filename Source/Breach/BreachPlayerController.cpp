@@ -18,6 +18,7 @@ void ABreachPlayerController::OpenPauseMenu()
     {
         return;
     }
+    if (auto* CombatPawn=GetPawn<ABreachPlayer>(); CombatPawn && CombatPawn->CloseSkills()) { return; }
 
     PauseMenu = CreateWidget<UBreachMenuWidget>(this, UBreachMenuWidget::StaticClass());
     if (!PauseMenu)

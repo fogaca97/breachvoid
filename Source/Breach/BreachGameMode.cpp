@@ -1,4 +1,6 @@
 #include "BreachPrototype.h"
+#include "BreachSkillTuning.h"
+#include "BreachCharacterProfile.h"
 #include "BreachSupplyTerminal.h"
 #include "BreachOperations.h"
 #include "BreachSurvival.h"
@@ -66,13 +68,9 @@ void ABreachGameMode::InitGame(const FString& MapName, const FString& Options, F
         MatchSetup.Weapon = 0;
     }
     MatchSetup.Level = BreachMatch::Maps[MatchSetup.Map].Level;
-    if (UClass* CharacterClass = LoadClass<ABreachPlayer>(nullptr, BreachMatch::Characters[MatchSetup.Character].ClassPath))
+    if (GetNetMode()==NM_Standalone &&
+        !GetGameInstance()->GetSubsystem<UBreachCharacterProfile>()->CanSelect(MatchSetup.Character))
     {
-        DefaultPawnClass = CharacterClass;
-    }
-    else
-    {
-        UE_LOG(LogBreachGame, Error, TEXT("Character %s failed to load"), BreachMatch::Characters[MatchSetup.Character].Id);
         MatchSetup.Character = 0;
     }
     UE_LOG(LogBreachGame, Log, TEXT("Loaded %s with %s?%s"), *MapName, *MatchSetup.Level, *MatchSetup.Options());
@@ -391,6 +389,35 @@ void ABreachGameMode::HandleStartingNewPlayer_Implementation(APlayerController* 
 {
     if (Player && !MustSpectate(Player))
     {
+        auto* Profile=Player->GetPlayerState<ABreachRunPlayerState>();
+        if (!Profile) { return; }
+        if (Profile->GetCharacterIndex()==INDEX_NONE)
+        {
+            const auto IsTaken=[&](int32 Index)
+            {
+                return GameState->PlayerArray.ContainsByPredicate([&](const APlayerState* Other)
+                {
+                    const auto* Selected=Cast<ABreachRunPlayerState>(Other);
+                    return Selected && Selected!=Profile && Selected->GetCharacterIndex()==Index;
+                });
+            };
+            int32 Selection=MatchSetup.Character;
+            if (GetNetMode()!=NM_Standalone &&
+                (!BreachMatch::Characters[Selection].IsStarter() || IsTaken(Selection)))
+            {
+                Selection=INDEX_NONE;
+                for (int32 Index=0; Index<UE_ARRAY_COUNT(BreachMatch::Characters); ++Index)
+                {
+                    if (BreachMatch::Characters[Index].IsStarter() && !IsTaken(Index))
+                    {
+                        Selection=Index;
+                        break;
+                    }
+                }
+            }
+            if (Selection==INDEX_NONE) { Player->StartSpectatingOnly(); return; }
+            Profile->AssignCharacter(Selection);
+        }
         WaitingPlayers.AddUnique(TWeakObjectPtr<APlayerController>(Player));
     }
 }
@@ -548,6 +575,22 @@ void ABreachGameMode::Tick(float DeltaSeconds)
     }
 
     const TArray<ABreachPlayer*> Players = ActivePlayers();
+    for (auto* Player : Players)
+    {
+        if (Player->TimedInteractionEnds<=0) { continue; }
+        int32 Door=INDEX_NONE,Marker=INDEX_NONE;
+        ABreachPickup* Pickup=nullptr;
+        ABreachOperationTarget* Objective=nullptr;
+        const bool bValid=State->Mission!=EBreachMission::Complete &&
+            State->FindInteraction(*Player,Door,Marker,Pickup,&Objective) &&
+            ((Player->TimedSearch!=INDEX_NONE && Player->TimedSearch==Marker && !Pickup && !Objective) ||
+                (Objective && Objective==Player->TimedDevice.Get()));
+        if (bValid && Now<Player->TimedInteractionEnds) { continue; }
+        Player->ServerReleaseInteract_Implementation();
+        if (!bValid) { continue; }
+        if (Objective && State->Operation) { State->Operation->Interact(*Player,*Objective); }
+        else if (Marker!=INDEX_NONE) { UseMarker(*Player,Marker); }
+    }
     if (State->bSurvival)
     {
         for (ABreachPlayer* Player : Players)
@@ -559,8 +602,9 @@ void ABreachGameMode::Tick(float DeltaSeconds)
                 State->DoorMethods[Door]!=static_cast<uint8>(EBreachDoorMethod::Forced) ||
                 Player->GetVelocity().SizeSquared2D()>FMath::Square(25.0))
             { Player->ForceDoor=INDEX_NONE; Player->DoorForceProgress=0; continue; }
+            const float Reduction=Player->HasGameplaySkill(63) ? BreachSkillTuning::Value(TEXT("ForcedDoorTime"),.35f) : 0.f;
             Player->DoorForceProgress=(Now-Player->ForceDoorStarted)/
-                FMath::Max(.25f,GetDefault<UBreachSurvivalSettings>()->ForceSeconds);
+                FMath::Max(.25f,GetDefault<UBreachSurvivalSettings>()->ForceSeconds*(1.f-Reduction));
             if (Player->DoorForceProgress>=1)
             {
                 State->DoorMethods[Door]=static_cast<uint8>(EBreachDoorMethod::Manual);
@@ -575,6 +619,18 @@ void ABreachGameMode::Tick(float DeltaSeconds)
         Hordes.Tick(SessionSeed, *State, *RuntimeConfig, Spawns, Players, Now);
     }
     State->ActiveEnemies = Spawns.CountAlive();
+    for (ABreachPlayer* Player : Players)
+    {
+        if (State->RoundState==EBreachRoundState::Spawning || State->RoundState==EBreachRoundState::Fighting ||
+            State->RoundState==EBreachRoundState::Complete)
+        {
+            Player->OnSkillHorde(State->Round,State->RoundState==EBreachRoundState::Complete);
+        }
+        if (auto* Profile=Player->GetPlayerState<ABreachRunPlayerState>())
+        {
+            Profile->UpdateCharacterProgress(*State,*Player,Now);
+        }
+    }
 }
 
 bool ABreachGameMode::DoorUnlocked(EBreachAccess Rule) const
@@ -687,6 +743,7 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
             return;
         }
         State->Mission = static_cast<EBreachMission>(Stage + 1);
+        if (auto* Profile=Player.GetPlayerState<ABreachRunPlayerState>()) { Profile->RecordMissionDevice(Id); }
         RefreshLocks();
         State->ForceNetUpdate();
         Player.ClientFeedback(TEXT("Objetivo concluido."), false);
@@ -696,6 +753,11 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
     if (Marker.Role != EBreachMarker::Search) { return; }
     ABreachRunPlayerState* Progress = Player.GetPlayerState<ABreachRunPlayerState>();
     if (!Progress) { return; }
+    if (!Player.SkillLoot.IsEmpty())
+    {
+        Player.ClientFeedback(TEXT("Escolha o saque anterior com 1, 2 ou 3."),false);
+        return;
+    }
     const int32 Round = FMath::Max(1, State->Round);
     if (Progress->HasSearched(Round))
     {
@@ -706,11 +768,14 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
     const int32 PlayerSeed = BreachMap::DeriveSeed(RoundSeed, "PlayerSearch", Progress->GetPlayerId());
     FRandomStream Loot(BreachMap::DeriveSeed(PlayerSeed, "Loot", Id));
     const bool bLuckyNecklace = Player.HasLuckyNecklace();
-    const auto RollItem = [&Loot, bLuckyNecklace, &Marker, State](const FBreachItem* Previous)
+    const bool bDouble=Player.HasGameplaySkill(35);
+    const bool bLucky=Player.HasGameplaySkill(14) && Loot.FRand()<BreachSkillTuning::Value(TEXT("LuckyChance"),.2f);
+    const auto RollItem = [&Loot, bLuckyNecklace, bDouble, bLucky, &Marker, State](const FBreachItem* Previous)
     {
         const EBreachItemKind Excluded = Previous && Previous->Kind != EBreachItemKind::Weapon ?
             Previous->Kind : EBreachItemKind::Empty;
-        const EBreachItemKind Kind = BreachItems::DrawSupply(Loot, !bLuckyNecklace, Marker.LootBox, Excluded, State->bSurvival);
+        const EBreachItemKind Kind = BreachItems::DrawSupply(Loot, !bLuckyNecklace && !bDouble && !bLucky,
+            Marker.LootBox, Excluded, State->bSurvival);
         if (Kind == EBreachItemKind::Empty) { return FBreachItem(); }
         if (Kind != EBreachItemKind::Weapon) { return FBreachItem::Make(Kind); }
         const double Roll = Loot.FRand();
@@ -733,6 +798,28 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
         const int32 Index = Candidates[Loot.RandRange(0, Candidates.Num() - 1)];
         return FBreachItem::Make(Kind, Index, BreachMatch::Weapons[Index].Capacity);
     };
+    const bool bScrap=Marker.LootBox==EBreachLootBox::Miscellaneous && Player.HasGameplaySkill(50) &&
+        Loot.FRand()<BreachSkillTuning::Value(TEXT("ScrapperChance"),.2f);
+    const FBreachItem Scrap=bScrap ? FBreachItem::Make(State->bSurvival ? EBreachItemKind::RepairKit : EBreachItemKind::Medical) : FBreachItem();
+    if (bDouble || bLucky)
+    {
+        const int32 Options=FMath::Min(3,1+int32(bDouble)+int32(bLucky)+int32(bLuckyNecklace));
+        for (int32 I=0; I<Options*5 && Player.SkillLoot.Num()<Options; ++I)
+        {
+            const auto Item=RollItem(Player.SkillLoot.IsEmpty() ? nullptr : &Player.SkillLoot.Last());
+            if (!Item.IsEmpty() && !Player.SkillLoot.ContainsByPredicate([&](const FBreachItem& Existing)
+                { return Existing.Kind==Item.Kind && Existing.Weapon==Item.Weapon; })) { Player.SkillLoot.Add(Item); }
+        }
+        if (!Player.SkillLoot.IsEmpty())
+        {
+            Player.SkillLootExtra=Scrap;
+            Progress->MarkSearch(Round);
+            Player.ClientSupplyCycle(Id);
+            State->MulticastLootSound(Marker.Position);
+            Player.ClientFeedback(TEXT("Escolha um item com o número exibido."),false);
+            return;
+        }
+    }
     UWorld& World = *GetWorld();
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachSearchLoot), false, &Player);
     const FTransform Terminal=BreachSupply::Placement(State->Layout,Marker);
@@ -741,9 +828,10 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
     const FVector Delivery=Terminal.GetLocation()+Forward*53.;
     const double LateralOffsets[]={0.,-29.,29.,-52.,52.};
     TArray<ABreachPickup*, TInlineAllocator<2>> Drops;
-    for (int32 Slot = 0; Slot < (bLuckyNecklace ? 2 : 1); ++Slot)
+    const int32 BaseDrops=bLuckyNecklace ? 2 : 1;
+    for (int32 Slot = 0; Slot < BaseDrops+int32(bScrap); ++Slot)
     {
-        const FBreachItem Item = RollItem(Drops.IsEmpty() ? nullptr : &Drops[0]->GetItem());
+        const FBreachItem Item = Slot==BaseDrops ? Scrap : RollItem(Drops.IsEmpty() ? nullptr : &Drops[0]->GetItem());
         if (Item.IsEmpty()) { continue; }
         ABreachPickup* Pickup = nullptr;
         for (int32 Offset=0; Offset<15 && !Pickup; ++Offset)
@@ -782,8 +870,8 @@ void ABreachGameMode::UseMarker(ABreachPlayer& Player, int32 Id)
     Progress->MarkSearch(Round);
     Player.ClientSupplyCycle(Id);
     State->MulticastLootSound(Marker.Position);
-    const FString Feedback = Drops.IsEmpty() ? FString(TEXT("Compartimento vazio.")) : Drops.Num() == 2 ?
-        FString(TEXT("Cordão da Sorte revelou dois itens. Mire no saque e pressione E.")) :
+    const FString Feedback = Drops.IsEmpty() ? FString(TEXT("Compartimento vazio.")) : Drops.Num() > 1 ?
+        FString::Printf(TEXT("%d itens encontrados. Mire no saque e pressione E."),Drops.Num()) :
         FString::Printf(TEXT("%s encontrado. Mire no item e pressione E."), Drops[0]->GetItem().Name());
     Player.ClientFeedback(Feedback, false);
 }
@@ -799,7 +887,17 @@ void ABreachGameMode::TryInteract(ABreachPlayer& Player)
     if (!State->FindInteraction(Player, Door, Marker, Pickup, &Objective)) { return; }
     if (Objective && State->Operation)
     {
-        State->Operation->Interact(Player, *Objective);
+        using Kind=EBreachOpTarget;
+        if (Objective->Kind==Kind::Power || Objective->Kind==Kind::Server || Objective->Kind==Kind::Generator ||
+            Objective->Kind==Kind::Pump || Objective->Kind==Kind::Alarm || Objective->Kind==Kind::Signal)
+        {
+            if (Player.TimedInteractionEnds>0) { return; }
+            Player.TimedDevice=Objective;
+            Player.TimedInteractionEnds=GetWorld()->GetTimeSeconds()+
+                BreachSkillTuning::Value(TEXT("DeviceSeconds"),.65f)/Player.SkillInteractionSpeed(7);
+            Player.ClientFeedback(TEXT("Segure E para operar o dispositivo."),false);
+        }
+        else { State->Operation->Interact(Player, *Objective); }
         return;
     }
     if (IsValid(Pickup))
@@ -834,7 +932,16 @@ void ABreachGameMode::TryInteract(ABreachPlayer& Player)
         }
     }
     else if (Door != INDEX_NONE) { AttemptDoor(Player, Door); }
-    else if (Marker != INDEX_NONE) { UseMarker(Player, Marker); }
+    else if (Marker != INDEX_NONE)
+    {
+        if (State->Layout.Markers[Marker].Role!=EBreachMarker::Search) { UseMarker(Player,Marker); return; }
+        if (Player.TimedInteractionEnds>0) { return; }
+        const float TimeScale=Player.HasGameplaySkill(6) ? 1.f-BreachSkillTuning::Value(TEXT("SearchTime"),.4f) : 1.f;
+        Player.TimedSearch=Marker;
+        Player.TimedInteractionEnds=GetWorld()->GetTimeSeconds()+FMath::Max(.1f,
+            BreachSkillTuning::Value(TEXT("SearchSeconds"),.9f)*TimeScale/Player.SkillInteractionSpeed());
+        Player.ClientFeedback(TEXT("Segure E para pesquisar."),false);
+    }
 }
 
 void ABreachGameMode::RegisterKill(int32 EnemyId)

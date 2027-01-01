@@ -15,7 +15,7 @@ namespace
     const TCHAR* SizeNames[] = {TEXT("Muito pequeno"), TEXT("Pequeno"), TEXT("Médio"), TEXT("Grande"), TEXT("Muito grande")};
     const TCHAR* MapParameterKeys[] = {TEXT("coherence"), TEXT("geometry"), TEXT("angular"), TEXT("offset"), TEXT("compactness"),
         TEXT("external"), TEXT("corridor"), TEXT("loops"), TEXT("identity"), TEXT("diversity"), TEXT("degradation")};
-    const TCHAR* Names[] = {TEXT("Coerência arquitetônica"), TEXT("Complexidade geométrica"), TEXT("Liberdade angular"),
+    const TCHAR* ParameterNames[] = {TEXT("Coerência arquitetônica"), TEXT("Complexidade geométrica"), TEXT("Liberdade angular"),
         TEXT("Deslocamento dos encaixes"), TEXT("Compactação"), TEXT("Áreas externas"), TEXT("Corredores"),
         TEXT("Conexões alternativas"), TEXT("Identidade temática"), TEXT("Diversidade de salas"), TEXT("Degradação"),
         TEXT("Chance de salas com pé-direito alto")};
@@ -142,7 +142,7 @@ bool BreachMapV2::GetProfile(int32 Index, FProfile& Profile, FString& Error)
 }
 
 const TCHAR* BreachMapV2::SizeLabel(int32 Index) { return SizeNames[FMath::Clamp(Index, 0, 4)]; }
-const TCHAR* BreachMapV2::ParameterLabel(int32 Index) { return Names[Index]; }
+const TCHAR* BreachMapV2::ParameterLabel(int32 Index) { return ParameterNames[Index]; }
 int32 BreachMapV2::ParameterMax(int32 Profile, int32 Index)
 {
     if (Index == Outdoor) { return Profile == 0 ? 0 : 50; }

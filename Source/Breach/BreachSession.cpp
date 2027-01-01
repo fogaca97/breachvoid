@@ -157,7 +157,7 @@ namespace
             if (!Player || Player->GetHealth() <= 0) { continue; }
             if (const auto* Progress = Player->GetPlayerState<ABreachRunPlayerState>())
             {
-                Threat.Level = FMath::Max(Threat.Level, Progress->GetCycle() > 1 ? 6 : Progress->GetLevel());
+                Threat.Level = FMath::Max(Threat.Level, Progress->GetThreatLevel());
             }
 
             const auto ConsiderWeapon = [&](const FBreachItem& Item, int32 Loaded)
@@ -404,6 +404,7 @@ void ABreachGameState::OnLayout()
         return;
     }
     BuiltHash = Layout.LayoutHash;
+    if (OrbitalDistribution.X<0) { BuildTerrestrialBackdrop(); }
 
     if (Layout.IsPolygonal())
     {
@@ -1225,8 +1226,9 @@ void FBreachHordeDirector::PlanRound(int32 SessionSeed, ABreachGameState& State,
         GrowthSteps * FMath::Clamp(Profile.EnemiesPerGrowthStep, 0, Budget) +
         FMath::Clamp(Profile.InitialEnemies, 1, Budget) - OpeningWaveRelief(Round) +
         FMath::Clamp(Profile.EnemiesPerExtraPlayer, 0, Budget) * (Players.Num()-1), 1, Budget);
-    const int32 Count = FMath::Clamp(Spawns.Difficulty.ScaleCount(Base), 1, Budget);
     const FThreatSnapshot Threat = TeamThreat(State);
+    const int32 ThreatBonus=(Threat.Level-1)*FMath::Clamp(Profile.EnemiesPerThreatLevel,0,10);
+    const int32 Count = FMath::Clamp(Spawns.Difficulty.ScaleCount(FMath::Min(Budget,Base+ThreatBonus)), 1, Budget);
     for (const int32 Id : Eligible) { Shuffle(CompatibleMarkers[Id], HordePositions.GetValue()); }
     FBreachSpawnPlan Draft;
     for (int32 Index = 0; Index < Count; ++Index)

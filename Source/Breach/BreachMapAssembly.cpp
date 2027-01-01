@@ -228,6 +228,11 @@ namespace
         {{.67f,.83f,1}, {.69f,.86f,1},      {.80f,.93f,1},     -37, 32, .65f},
     };
 
+    double WastelandRadius(const FBox& Bounds)
+    {
+        return FMath::Max(42000.,FVector2D(Bounds.GetExtent()).Size()+22000.);
+    }
+
     bool SpawnGoodSky(AActor& Owner, const FBox& Bounds, int32 Profile)
     {
         UClass* SkyClass = LoadClass<AActor>(nullptr,
@@ -280,7 +285,7 @@ namespace
             Sky->Destroy();
             return false;
         }
-        const double MinRadius = FMath::Max(30000., Bounds.GetExtent().Size()*3.);
+        const double MinRadius = WastelandRadius(Bounds)*3.;
         for (UStaticMeshComponent* Dome : DomeMeshes)
         {
             Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -321,6 +326,125 @@ UStaticMeshComponent* ABreachGameState::AddEnvironmentSkin(UStaticMeshComponent&
     Skin->SetRelativeLocation(-Bounds.Origin * Scale / Block.GetRelativeScale3D());
     Skin->RegisterComponent();
     return Skin;
+}
+
+const TCHAR* ABreachGameState::RoomLabel(const FBreachChunk& Chunk)
+{
+    const int32 Index=FCString::Atoi(*Chunk.Room.Mid(1))-1;
+    return Index>=0 && Index<UE_ARRAY_COUNT(SectorLabels) ? SectorLabels[Index] :
+        Chunk.Corridor.IsEmpty() ? TEXT("SETOR") : TEXT("CORREDOR");
+}
+
+void ABreachGameState::BuildTerrestrialBackdrop()
+{
+    const FBox Bounds=MapBounds();
+    const double Radius=WastelandRadius(Bounds);
+    const FVector2D Center(Bounds.GetCenter());
+    constexpr double GroundZ=-8.;
+    constexpr int32 Sides=48;
+    const auto RingPoint=[&](int32 Side,double Distance,double Z)
+    {
+        const double Angle=Side*(UE_TWO_PI/Sides);
+        return FVector(Center+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*Distance,Z);
+    };
+    const auto Collider=[&](const FVector& Position,const FVector& Extent,const FRotator& Rotation)
+    {
+        auto* Box=NewObject<UBoxComponent>(this);
+        Box->SetupAttachment(GetRootComponent());
+        Box->SetBoxExtent(Extent);
+        Box->SetRelativeLocation(Position);
+        Box->SetRelativeRotation(Rotation);
+        Box->SetCollisionProfileName(TEXT("BlockAll"));
+        Box->SetGenerateOverlapEvents(false);
+        Box->SetCanEverAffectNavigation(false);
+        Box->RegisterComponent();
+    };
+    Collider(FVector(Center,GroundZ-150),FVector(Radius*1.1,Radius*1.1,150),FRotator::ZeroRotator);
+    for (int32 I=0; I<Sides; ++I)
+    {
+        const FVector A=RingPoint(I,Radius,GroundZ), B=RingPoint((I+1)%Sides,Radius,GroundZ);
+        const FVector Span=B-A;
+        Collider((A+B)*.5+FVector(0,0,2400),FVector(Span.Size()*.5+35,110,2500),Span.Rotation());
+    }
+    if (GetNetMode()==NM_DedicatedServer) { return; }
+
+    auto* Terrain=NewObject<UProceduralMeshComponent>(this);
+    Terrain->SetupAttachment(GetRootComponent());
+    Terrain->SetCollisionProfileName(TEXT("NoCollision"));
+    Terrain->SetCanEverAffectNavigation(false);
+    Terrain->SetCastShadow(false);
+    Terrain->SetLightingChannels(true,true,false);
+    Terrain->RegisterComponent();
+    const auto Section=[&](int32 Id, const TArray<FVector>& Points, const TArray<int32>& Triangles,
+        const TArray<FVector>& Normals, const FLinearColor& Color)
+    {
+        TArray<FVector2D> UV;
+        for (const FVector& Point : Points) { UV.Add(FVector2D(Point)/480.); }
+        Terrain->CreateMeshSection_LinearColor(Id,Points,Triangles,Normals,UV,{},{},false);
+        if (BlockMaterial)
+        {
+            Terrain->SetMaterial(Id,BlockMaterial);
+            if (auto* Material=Terrain->CreateDynamicMaterialInstance(Id))
+            {
+                Material->SetVectorParameterValue(TEXT("Color"),Color);
+            }
+        }
+    };
+    const double Extent=Radius*1.95;
+    Section(0,{FVector(Center+FVector2D(-Extent,-Extent),GroundZ),FVector(Center+FVector2D(-Extent,Extent),GroundZ),
+        FVector(Center+FVector2D(Extent,Extent),GroundZ),FVector(Center+FVector2D(Extent,-Extent),GroundZ)},
+        {0,1,2,0,2,3},{FVector::UpVector,FVector::UpVector,FVector::UpVector,FVector::UpVector},
+        FLinearColor(.19f,.158f,.118f));
+
+    struct FFacets { TArray<FVector> Points, Normals; TArray<int32> Triangles; };
+    FFacets Shades[5];
+    FRandomStream Random(BreachMap::DeriveSeed(Layout.WorldSeed,"Wasteland",0));
+    const auto Face=[&](int32 Shade,const FVector& A,const FVector& B,const FVector& C)
+    {
+        auto& Mesh=Shades[Shade];
+        const int32 Index=Mesh.Points.Num();
+        const FVector Normal=FVector::CrossProduct(C-A,B-A).GetSafeNormal();
+        Mesh.Points.Append({A,B,C});
+        Mesh.Normals.Append({Normal,Normal,Normal});
+        Mesh.Triangles.Append({Index,Index+1,Index+2});
+    };
+    for (int32 Range=0; Range<2; ++Range)
+    {
+        FVector Foot[Sides], Ridge[Sides], Back[Sides];
+        for (int32 I=0; I<Sides; ++I)
+        {
+            Foot[I]=RingPoint(I,Radius*(Range ? 1.31 : .945),GroundZ-15);
+            Ridge[I]=RingPoint(I,Radius*(Range ? 1.56 : 1.13)*Random.FRandRange(.95f,1.05f),
+                Radius*Random.FRandRange(.042f,Range ? .28f : .16f));
+            Back[I]=RingPoint(I,Radius*(Range ? 1.88 : 1.33),GroundZ-15);
+        }
+        const int32 Shade=Range ? 3 : 0;
+        for (int32 I=0; I<Sides; ++I)
+        {
+            const int32 J=(I+1)%Sides;
+            Face(Shade,Foot[I],Foot[J],Ridge[I]);
+            Face(Shade+1,Foot[J],Ridge[J],Ridge[I]);
+            Face(Shade+1,Ridge[I],Ridge[J],Back[I]);
+            Face(Shade,Back[I],Ridge[J],Back[J]);
+        }
+    }
+    for (int32 I=0; I<36; ++I)
+    {
+        const FVector P=RingPoint(Random.RandRange(0,Sides-1),Radius*Random.FRandRange(.62f,.91f),GroundZ+1);
+        const double Width=Random.FRandRange(105.f,390.f);
+        const FVector Peak=P+FVector(Width*.18,-Width*.13,Width*.12);
+        const FVector A=P+FVector(-Width,0,0), B=P+FVector(Width*.3,Width*.53,0), C=P+FVector(Width*.5,-Width*.39,0);
+        Face(0,A,B,Peak);
+        Face(2,B,C,Peak);
+        Face(1,C,A,Peak);
+    }
+    const FLinearColor Palette[]={FLinearColor(.145f,.11f,.084f),FLinearColor(.215f,.163f,.116f),
+        FLinearColor(.29f,.24f,.15f),FLinearColor(.095f,.090f,.087f),FLinearColor(.132f,.122f,.108f)};
+    for (int32 I=0; I<UE_ARRAY_COUNT(Shades); ++I)
+    {
+        const auto& Mesh=Shades[I];
+        if (!Mesh.Points.IsEmpty()) { Section(I+1,Mesh.Points,Mesh.Triangles,Mesh.Normals,Palette[I]); }
+    }
 }
 
 void ABreachGameState::AssemblePolygonalLayout()
@@ -551,7 +675,7 @@ void ABreachGameState::AssemblePolygonalLayout()
         {
             return Chunk.Coverage == 1;
         });
-        if (bHasOutdoor && !bOrbital && Lighting.SunLux > 0)
+        if (!bOrbital)
         {
             const bool bGoodSky = SpawnGoodSky(*this, MapBounds(), Layout.Profile);
             if (!bGoodSky)
@@ -569,7 +693,7 @@ void ABreachGameState::AssemblePolygonalLayout()
             Sun->SetMobility(EComponentMobility::Movable);
             Sun->SetRelativeRotation(FRotator(Lighting.SunPitch, 35 + Layout.Profile * 41, 0));
             Sun->SetLightColor(Lighting.SunColor);
-            Sun->SetIntensity(Lighting.SunLux);
+            Sun->SetIntensity(bHasOutdoor && Lighting.SunLux>0 ? Lighting.SunLux : 14.f);
             // Exterior slabs receive the sun on channel 1. Interior fixtures use channel 0.
             Sun->SetLightingChannels(false,true,false);
             Sun->SetIndirectLightingIntensity(0.f);
@@ -944,6 +1068,7 @@ void ABreachGameState::AssemblePolygonalLayout()
                 const double IslandHeading = LayoutDraw.FRand()*UE_TWO_PI;
                 int32 Islands = 0;
                 int32 Stations = 0;
+                bool bImportedSetPlaced=false;
                 for (int32 I=0; I<CenterTries+60 && Stations<TargetStations; ++I)
                 {
                     const bool bIsland = I<CenterTries;
@@ -956,13 +1081,23 @@ void ABreachGameState::AssemblePolygonalLayout()
                         if (!CanStandAlone(Form)) { I=CenterTries-1; continue; }
                     }
                     const FVector Size = Footprint(Form);
-                    const double Radius = FVector2D(Size.X,Size.Y).Size()*.5;
+                    const double OriginalRadius = FVector2D(Size.X,Size.Y).Size()*.5;
+                    auto Set = bImportedSetPlaced || bEmergency || bOutdoor || bMobileRoom ?
+                        TConstArrayView<FImportedPiece>() : ImportedSet(Room,Form,bIsland);
+                    double SetRadius=0.;
+                    for (const auto& Piece : Set)
+                    {
+                        SetRadius=FMath::Max(SetRadius,FVector2D(Piece.Position).Size()+FVector2D(Piece.Size).Size()*.5);
+                    }
+                    double Radius = Set.IsEmpty() ? OriginalRadius : SetRadius;
                     FVector2D Position;
+                    FVector2D InsetDirection;
                     double Yaw = LayoutYaw;
                     if (bIsland)
                     {
                         const double Heading = IslandHeading + (I%16)*(UE_TWO_PI/16.);
                         const FVector2D Outward = U*FMath::Cos(Heading) + V*FMath::Sin(Heading);
+                        InsetDirection=Outward;
                         Position = Chunk.Interior + Outward*(Radius+201.+(I/16)*105.);
                         if (FVector2D::DotProduct(V,Outward)<0.) { Yaw+=UE_PI; }
                     }
@@ -974,11 +1109,38 @@ void ABreachGameState::AssemblePolygonalLayout()
                         FVector2D Normal(-Axis.Y,Axis.X);
                         const FVector2D Middle = FMath::Lerp(A,B,LayoutDraw.FRandRange(.16f,.84f));
                         if (!FitsOutline(Chunk.Outline,Middle+Normal*34,1)) { Normal *= -1; }
+                        InsetDirection=Normal;
                         Position = Middle + Normal * (Radius + (bMobileRoom ? 80 : 75));
                         const FVector2D Facing(-Normal.Y,Normal.X);
                         Yaw = FMath::Atan2(Facing.Y,Facing.X);
                     }
-                    if (!CanPlace(Position,Radius)) { continue; }
+                    if (!CanPlace(Position,Radius))
+                    {
+                        if (Set.IsEmpty()) { continue; }
+                        Position+=InsetDirection*(OriginalRadius-Radius);
+                        Radius=OriginalRadius;
+                        Set={};
+                        if (!CanPlace(Position,Radius)) { continue; }
+                    }
+                    if (!Set.IsEmpty())
+                    {
+                        const FVector2D Along(FMath::Cos(Yaw),FMath::Sin(Yaw)), Back(-Along.Y,Along.X);
+                        for (const auto& Piece : Set)
+                        {
+                            const FVector At(Position+Along*Piece.Position.X+Back*Piece.Position.Y,Piece.Position.Z);
+                            const double Angle=Yaw+FMath::DegreesToRadians(Piece.YawDegrees);
+                            if (bRender && !Decor(Piece.Mesh,At,Piece.Size,Angle) && Piece.bSolid)
+                            {
+                                Decor(BreachArchitectureKit::Chamfer,At,Piece.Size,Angle,FurnitureTint);
+                            }
+                            if (Piece.bSolid) { SolidBox(At,Piece.Size*FVector(.95,.95,1.),Angle); }
+                        }
+                        bImportedSetPlaced=true;
+                        Occupied.Emplace(Position,Radius);
+                        Islands+=bIsland ? 1 : 0;
+                        ++Stations;
+                        continue;
+                    }
                     const int32 PieceSeed = BreachMap::DeriveSeed(Layout.WorldSeed,"FurnitureStation",Chunk.Id*128+I);
                     const int32 WearLevel=Condition==BreachDamage::ECondition::Interrupted ? 1 :
                         Condition==BreachDamage::ECondition::Abandoned ? 3 : FMath::Min(3,static_cast<int32>(Condition));
@@ -1467,8 +1629,9 @@ void ABreachGameState::AssemblePolygonalLayout()
                 const int32 Ceiling=Chunk.CeilingHeight>0 ? Chunk.CeilingHeight : Layout.FloorHeight;
                 const int32 DamageSeed=BreachMap::DeriveSeed(Layout.WorldSeed,"IncidentDetail",Chunk.Id);
                 FVector EffectOrigin=FVector::ZeroVector;
+                FVector LeakOrigin=FVector::ZeroVector;
                 BreachDamage::Dress(VisualWalls,Layout.Connections,Chunk,Ceiling,*Incident,
-                    BreachDamage::RoofCut(Chunk,Incident),DamageSeed,Decor,AddScenery,EffectOrigin);
+                    BreachDamage::RoofCut(Chunk,Incident),DamageSeed,Decor,AddScenery,EffectOrigin,LeakOrigin);
                 FActorSpawnParameters Spawn;
                 Spawn.Owner=this;
                 Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1476,7 +1639,7 @@ void ABreachGameState::AssemblePolygonalLayout()
                 if (auto* Sector=GetWorld()->SpawnActor<ABreachDamageSector>(
                     bHasCable ? EffectOrigin : FVector(Chunk.Interior,Ceiling-100),FRotator::ZeroRotator,Spawn))
                 {
-                    Sector->Build(DamageSeed,Incident->Severity==3,Incident->Severity,bHasCable);
+                    Sector->Build(DamageSeed,Incident->Severity==3,Incident->Severity,bHasCable,LeakOrigin);
                 }
             }
         }

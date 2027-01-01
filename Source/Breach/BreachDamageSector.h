@@ -10,6 +10,7 @@ class USoundWaveProcedural;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialBillboardComponent;
+class UParticleSystemComponent;
 
 namespace BreachDamage
 {
@@ -21,7 +22,7 @@ namespace BreachDamage
         TArray<FVector2D>& Points,TArray<int32>& Triangles);
     void Dress(const TArray<FBreachWallSpan>& Walls,const TArray<FBreachConnection>& Doors,const FBreachChunk& Chunk,int32 Ceiling,
         const FSection& Damage,const FBox2D& Roof,int32 Seed,
-        BreachArchitectureKit::FPlace Place,BreachArchitectureKit::FPlaceOriented Oriented,FVector& EffectOrigin);
+        BreachArchitectureKit::FPlace Place,BreachArchitectureKit::FPlaceOriented Oriented,FVector& EffectOrigin,FVector& LeakOrigin);
     ECondition Condition(const FBreachMapDescriptor& Map,const FBreachChunk& Chunk,const TMap<int32,FSection>& Sectors);
     void DressFloor(const FBreachChunk& Chunk,int32 Seed,ECondition State,BreachArchitectureKit::FPlace Place);
     inline constexpr TCHAR Spill[] = TEXT("FacilityFloorSpill");
@@ -37,7 +38,7 @@ class ABreachDamageSector : public AActor
     GENERATED_BODY()
 public:
     ABreachDamageSector();
-    void Build(int32 Seed,bool bSiren,int32 Severity,bool bHasCable);
+    void Build(int32 Seed,bool bSiren,int32 Severity,bool bHasCable,const FVector& LeakOrigin);
     void Tick(float DeltaSeconds) override;
 private:
     UPROPERTY() TObjectPtr<UPointLightComponent> Beacon;
@@ -45,7 +46,9 @@ private:
     UPROPERTY() TObjectPtr<USoundWaveProcedural> Sound;
     UPROPERTY() TArray<TObjectPtr<UMaterialBillboardComponent>> Vapor;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Spark;
+    UPROPERTY() TObjectPtr<UParticleSystemComponent> PackSparks;
     TArray<int16> Samples;
     double Age=0.;
+    int32 LastSparkCycle=INDEX_NONE;
     int32 Damage=0;
 };

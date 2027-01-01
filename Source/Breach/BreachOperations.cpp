@@ -563,6 +563,8 @@ void ABreachOperation::Interact(ABreachPlayer& Player,ABreachOperationTarget& Ta
         Finish(true,TEXT("Extração concluída"));
         return;
     }
+    const int32 PhaseBefore=Phase;
+    const bool bRobotWasStopped=bRobotStopped;
     switch(Target.Kind)
     {
         case K::Sample:
@@ -685,6 +687,13 @@ void ABreachOperation::Interact(ABreachPlayer& Player,ABreachOperationTarget& Ta
             }
             break;
         default: return;
+    }
+    if (Target.bResolved || (Target.Kind!=K::Cart && (Phase!=PhaseBefore || bRobotWasStopped!=bRobotStopped)))
+    {
+        if (auto* Profile=Player.GetPlayerState<ABreachRunPlayerState>())
+        {
+            Profile->RecordMissionDevice(Target.TargetId);
+        }
     }
     UE_LOG(LogTemp,Display,TEXT("Run=%s MIS=%d Rev=%d alvo=%d jogador=%d t=%.2f"),
         *RunId.ToString(),Id,Revision,Target.TargetId,

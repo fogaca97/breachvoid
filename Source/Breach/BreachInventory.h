@@ -54,6 +54,7 @@ struct FBreachItem
     UPROPERTY() int32 Weapon = INDEX_NONE;
     UPROPERTY() int32 LoadedAmmo = 0;
     UPROPERTY() int32 Charges = 0;
+    UPROPERTY() float ArmorFraction=0;
     UPROPERTY() int32 Durability = INDEX_NONE;
     UPROPERTY() int32 AccessDoor = INDEX_NONE;
     UPROPERTY() float Heat = 0;

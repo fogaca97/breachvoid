@@ -19,6 +19,58 @@ namespace
         {E::CargoVehicle,E::Pallet,E::AssemblyLine}, {E::Surgery,E::Lab,E::Bed}, {E::Morgue,E::Surgery,E::Wash},
         {E::Galley,E::Wash,E::Market}, {E::Market,E::Lounge,E::Cafeteria},
     };
+
+    using Piece = FImportedPiece;
+    const Piece Bunks[] = {
+        {TEXT("/Game/Bedroom_Demo/Meshes/Retro_Bedroom_Bed"), {-34,0,39}, {195,92,78}},
+        {TEXT("/Game/Bedroom_Demo/Meshes/Retro_Bedroom_BlueCase"), {92,12,24}, {44,48,48}},
+    };
+    const Piece Dining[] = {
+        {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_table_small_square"), {0,0,40}, {108,96,80}},
+        {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_bench_short"), {0,-78,23}, {113,36,46}},
+        {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_bench_short"), {0,78,23}, {113,36,46},180},
+        {TEXT("/Game/MessHall_Demo/Meshes/CR_MessHall_tray_large"), {28,12,81.5}, {32,25,3},9,false},
+    };
+    const Piece Research[] = {
+        {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Desk_01"), {0,0,43}, {173,74,86}},
+        {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Stool"), {-34,-62,24}, {42,42,48}},
+        {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Microscope"), {48,5,101}, {29,24,30},-10,false},
+        {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Notebook"), {-33,-5,87.5}, {22,17,3},12,false},
+    };
+    const Piece Isolation[] = {
+        {TEXT("/Game/Laboratory_2_Demo/Meshes/CR_Lab2_Capsule_01"), {-53,3,109}, {114,105,218}},
+        {TEXT("/Game/Laboratory_1_Demo/Meshes/Retro_laboratory_Analyzer_DoubleScreen"), {70,-2,60}, {108,64,120}},
+    };
+    const Piece Medical[] = {
+        {TEXT("/Game/Laboratory_1_Demo/Meshes/Retro_laboratory_Medical_Bed_Compact_2"), {-34,0,46}, {192,83,92}},
+        {TEXT("/Game/StationRoom_Demo/Meshes/CR_Table_Small_2"), {103,8,38}, {57,57,76}},
+    };
+    const Piece Recreation[] = {
+        {TEXT("/Game/RecreationRoom_Demo/Meshes/CRR_ArcadeMachine_02"), {-54,0,84}, {71,78,168}},
+        {TEXT("/Game/RecreationRoom_Demo/Meshes/CRR_SideTable_01"), {38,0,27}, {60,58,54}},
+        {TEXT("/Game/RecreationRoom_Demo/Meshes/CRR_PizzaBox_Open_Full_01"), {38,0,57}, {31,30,6},-8,false},
+    };
+    const Piece Power[] = {
+        {TEXT("/Game/ReactorRoom_Demo/Meshes/CRM_Reactor_Generator"), {-51,0,54}, {158,103,108}},
+        {TEXT("/Game/ReactorRoom_Demo/Meshes/CRM_Reactor_UtilityCabinet_02"), {80,10,79}, {64,62,158}},
+    };
+    const Piece Hangar[] = {
+        {TEXT("/Game/HangarRoom_Demo/Meshes/Retro_Hangar_Fuel_Unit"), {-34,0,77}, {94,64,154}},
+        {TEXT("/Game/HangarRoom_Demo/Meshes/Retro_Hangar_Gas_Cylinder_1"), {40,6,64}, {32,32,128}},
+    };
+}
+
+TConstArrayView<FImportedPiece> ImportedSet(int32 Room,EForm Form,bool bIsland)
+{
+    if (Room==4 && (Form==E::Bed || Form==E::Bunk)) { return Bunks; }
+    if (Room==6 && (Form==E::Table || Form==E::Cafeteria)) { return Dining; }
+    if (Room==12 && Form==E::Lab) { return Research; }
+    if (Room==15 && (Form==E::Containment || Form==E::SampleVault)) { return Isolation; }
+    if ((Room==11 || Room==21) && (Form==E::Bed || Form==E::Surgery)) { return Medical; }
+    if (!bIsland && (Room==5 || Room==24) && (Form==E::Lounge || Form==E::Bench)) { return Recreation; }
+    if (Room==19 && (Form==E::PowerTrain || Form==E::Machine)) { return Power; }
+    if (!bIsland && Room==20 && (Form==E::CargoVehicle || Form==E::AssemblyLine)) { return Hangar; }
+    return {};
 }
 
 FRoomFurniture ForRoom(int32 Room,int32 Variant)

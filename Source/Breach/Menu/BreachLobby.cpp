@@ -1,4 +1,5 @@
 #include "BreachMenuWidget.h"
+#include "../BreachCharacterProfile.h"
 #include "../BreachSurvival.h"
 #include "../BreachVisuals.h"
 
@@ -9,10 +10,12 @@
 #include "BreachMenuScene.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/SizeBox.h"
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
@@ -40,6 +43,16 @@ int32& UBreachMenuWidget::ConfirmedChoice(EPage Page) const
 
 void UBreachMenuWidget::ChooseMap() { OpenCatalog(EPage::Maps); }
 void UBreachMenuWidget::ChooseCharacter() { OpenCatalog(EPage::Characters); }
+void UBreachMenuWidget::ToggleCharacterPreview()
+{
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+    auto* Controller=GetOwningPlayer<ABreachMenuController>();
+    auto* Profile=GetGameInstance()->GetSubsystem<UBreachCharacterProfile>();
+    Profile->SetPreviewEnabled(!Profile->IsPreviewEnabled());
+    if (!Profile->CanSelect(Controller->GetMatchSetup().Character)) { Controller->GetMatchSetup().Character=0; }
+    BuildPage(EPage::Characters);
+#endif
+}
 void UBreachMenuWidget::ChooseWeapon() { OpenCatalog(EPage::Weapons); }
 void UBreachMenuWidget::ShowDifficulty() { TransitionTo(EPage::Difficulty); }
 void UBreachMenuWidget::ToggleRulesMode()
@@ -100,6 +113,8 @@ void UBreachMenuWidget::OpenCatalog(EPage Page)
 void UBreachMenuWidget::ConfirmChoice()
 {
     if (bTransitioning || !IsCatalogPage(CurrentPage)) { return; }
+    if (CurrentPage==EPage::Characters &&
+        !GetOwningPlayer<ABreachMenuController>()->CanSelectCharacter(PendingChoice)) { return; }
     ConfirmedChoice(CurrentPage) = PendingChoice;
     TransitionTo(EPage::Lobby);
 }
@@ -135,8 +150,27 @@ void UBreachMenuWidget::PreviewChoice(int32 Index)
     }
     else if (CurrentPage == EPage::Characters)
     {
-        Title = BreachMatch::Characters[Index].Name;
-        Details = TEXT("Personagem disponível para a partida solo.");
+        const auto& Character=BreachMatch::Characters[Index];
+        const auto* Profile=GetGameInstance()->GetSubsystem<UBreachCharacterProfile>();
+        Title=Character.Name;
+        Details=FString::Printf(TEXT("%s  ·  %s\n%s\n\n%s\n\nAfinidades\n%s / %s / %s\n\nHabilidade inicial futura\n%s · %s"),
+            Character.Id,Character.Difficulty,Character.Specialty,Character.Description,
+            BreachMatch::Builds[Character.Affinities[0]-1].Name,
+            BreachMatch::Builds[Character.Affinities[1]-1].Name,
+            BreachMatch::Builds[Character.Affinities[2]-1].Name,Character.SkillId,Character.SkillName);
+        const bool bAllowed=GetOwningPlayer<ABreachMenuController>()->CanSelectCharacter(Index);
+        if (!Character.IsStarter())
+        {
+            Details+=TEXT("\n\nRequisitos de desbloqueio");
+            for (const auto& Requirement : Character.Requirements)
+            {
+                const int32 Progress=Profile ? Profile->Value(Requirement.Metric) : 0;
+                Details+=FString::Printf(TEXT("\n%s  %d/%d"),Requirement.Label,
+                    FMath::Min(Progress,Requirement.Minimum),Requirement.Minimum);
+            }
+            if (Index==9 && !bAllowed) { Details+=TEXT("\nBarricadas ainda indisponíveis."); }
+        }
+        if (Buttons.IsValidIndex(PrimaryRow)) { Buttons[PrimaryRow]->SetIsEnabled(bAllowed); }
     }
     else
     {
@@ -155,7 +189,10 @@ void UBreachMenuWidget::PreviewChoice(int32 Index)
             ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     }
     const bool bConfirmed = Index == ConfirmedChoice(CurrentPage);
-    PreviewStatus->SetText(FText::FromString(bConfirmed ? TEXT("SELEÇÃO ATUAL") : TEXT("AGUARDANDO CONFIRMAÇÃO")));
+    const bool bLocked=CurrentPage==EPage::Characters &&
+        !GetOwningPlayer<ABreachMenuController>()->CanSelectCharacter(Index);
+    PreviewStatus->SetText(FText::FromString(bLocked ? TEXT("BLOQUEADO POR CONQUISTA") :
+        bConfirmed ? TEXT("CONFIRMADO") : TEXT("SELECIONADO · AGUARDANDO CONFIRMAÇÃO")));
     PreviewStatus->SetColorAndOpacity(bConfirmed ? BreachBrand::SteelWhite : BreachBrand::HazardGold);
     PreviewTitle->SetText(FText::FromString(Title));
     PreviewDetails->SetText(FText::FromString(Details));
@@ -312,7 +349,6 @@ void UBreachMenuWidget::BuildLobby(EPage Page)
             }
         };
         const auto IncludeAll = [](const auto&) { return true; };
-        const auto NoSubtitle = [](const auto&) { return FString(); };
         if (Page == EPage::Maps)
         {
             AddEntries(BreachMatch::Maps, IncludeAll, [](const auto& Map) { return Map.Scale; },
@@ -324,8 +360,7 @@ void UBreachMenuWidget::BuildLobby(EPage Page)
             Diagram->SetContent(MapSchematic);
             Preview->AddChildToVerticalBox(Diagram)->SetPadding(FMargin(0, 4, 0, 16));
         }
-        if (Page == EPage::Characters) { AddEntries(BreachMatch::Characters, IncludeAll, NoSubtitle, NoSubtitle); }
-        if (Page == EPage::Weapons)
+        if (Page == EPage::Characters || Page == EPage::Weapons)
         {
             LibraryScroll = WidgetTree->ConstructWidget<UScrollBox>();
             auto* ListFrame = WidgetTree->ConstructWidget<USizeBox>();
@@ -335,14 +370,53 @@ void UBreachMenuWidget::BuildLobby(EPage Page)
             UVerticalBox* Actions = RowsPanel;
             RowsPanel = WidgetTree->ConstructWidget<UVerticalBox>();
             LibraryScroll->AddChild(RowsPanel);
-            AddEntries(BreachMatch::Weapons, BreachMatch::CanStartWithWeapon,
-                [](const auto& Weapon) { return Weapon.Rarity; }, [](const auto& Weapon) { return Weapon.Category; });
+            if (Page==EPage::Characters)
+            {
+                for (int32 I=0; I<UE_ARRAY_COUNT(BreachMatch::Characters); ++I)
+                {
+                    const auto& Character=BreachMatch::Characters[I];
+                    AddRow(Character.Name, NAME_None, I, Character.Specialty,
+                        I==Setup.Character ? TEXT("CONFIRMADO") :
+                        Controller->CanSelectCharacter(I) ? TEXT("DISPONÍVEL") : TEXT("BLOQUEADO"));
+                }
+            }
+            else
+            {
+                AddEntries(BreachMatch::Weapons, BreachMatch::CanStartWithWeapon,
+                    [](const auto& Weapon) { return Weapon.Rarity; }, [](const auto& Weapon) { return Weapon.Category; });
+            }
             RowsPanel = Actions;
-            PreviewPlaceholder = AddLabel(Preview, TEXT("Prévia 3D indisponível"), 17, TEXT("Regular"), SteelWhite);
+            if (Page==EPage::Weapons)
+            {
+                PreviewPlaceholder = AddLabel(Preview, TEXT("Prévia 3D indisponível"), 17, TEXT("Regular"), SteelWhite);
+            }
+            else
+            {
+                if (auto* Icon=BreachVisuals::Icon(TEXT("users")))
+                {
+                    auto* Badge=WidgetTree->ConstructWidget<UImage>();
+                    Badge->SetBrushFromTexture(Icon);
+                    Badge->SetColorAndOpacity(HazardGold);
+                    auto* Frame=WidgetTree->ConstructWidget<USizeBox>();
+                    Frame->SetWidthOverride(32);
+                    Frame->SetHeightOverride(32);
+                    Frame->SetContent(Badge);
+                    Preview->AddChildToVerticalBox(Frame)->SetHorizontalAlignment(HAlign_Left);
+                }
+            }
         }
         PrimaryRow = Buttons.Num();
         AddRow(TEXT("Confirmar seleção"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, ConfirmChoice), INDEX_NONE, FString(), TEXT("→"));
         AddRow(TEXT("Cancelar"), GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget, Back));
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+        if (Page==EPage::Characters)
+        {
+            const auto* Profile=GetGameInstance()->GetSubsystem<UBreachCharacterProfile>();
+            AddRow(TEXT("Teste de personagens"),GET_FUNCTION_NAME_CHECKED(UBreachMenuWidget,ToggleCharacterPreview),
+                INDEX_NONE,TEXT("Partidas de teste não registram conquistas."),
+                Profile->IsPreviewEnabled() ? TEXT("LIGADO") : TEXT("DESLIGADO"));
+        }
+#endif
         PreviewStatus = AddLabel(Preview, TEXT(""), 17, TEXT("BoldCondensed"), HazardGold);
         PreviewTitle = AddLabel(Preview, TEXT(""), 37, TEXT("BoldCondensed"), SteelWhite);
         PreviewDetails = AddLabel(Preview, TEXT(""), 20, TEXT("Regular"), SteelWhite);

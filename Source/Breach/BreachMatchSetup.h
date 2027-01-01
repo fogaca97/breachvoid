@@ -25,16 +25,7 @@ namespace BreachMatch
         {TEXT("MAP-06"), TEXT("Estação científica isolada"), TEXT("Médio"), TEXT("Áreas de pesquisa e infraestrutura de apoio.")},
     };
 
-    struct FCharacter
-    {
-        const TCHAR* Id;
-        const TCHAR* Name;
-        const TCHAR* ClassPath;
-    };
-
-    inline constexpr FCharacter Characters[] = {
-        {TEXT("prototype"), TEXT("Operador"), TEXT("/Script/Breach.BreachPlayer")},
-    };
+    #include "BreachCharacters.inl"
 
     enum class EAmmoFamily : uint8 { Light, Medium, Shell, Heavy, Fuel, Explosive, Energy, Melee };
 

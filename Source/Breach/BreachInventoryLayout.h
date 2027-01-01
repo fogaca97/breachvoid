@@ -21,7 +21,7 @@ struct FBreachInventoryLayout
     }
 
     static constexpr float Width = 690;
-    static constexpr float Height = 430;
+    static constexpr float Height = 490;
     static constexpr float Gap = 8;
     static constexpr float CardWidth = (Width - 32 - 2 * Gap) / 3;
     float Scale;

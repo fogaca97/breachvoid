@@ -1,4 +1,6 @@
 #include "BreachPrototype.h"
+#include "BreachSkillTuning.h"
+#include "BreachPackEffects.h"
 #include "BreachSurvival.h"
 #include "BreachInventoryLayout.h"
 #include "BreachInterfaceAudio.h"
@@ -55,7 +57,8 @@ int32 ABreachPlayer::GetAmmoCrateRefill() const
     const auto* Weapon = BreachMatch::WeaponAt(EquippedWeaponIndex);
     const EBreachItemKind Kind = GetAmmoKind();
     if (!Weapon || Kind == EBreachItemKind::Empty) { return 0; }
-    return FMath::Max(0, Weapon->Reserve - GetAmmoReserve(Kind)) + FMath::Max(0, Weapon->Capacity - Ammo);
+    const int32 Capacity=HasGameplaySkill(62) ? SkillReserveLimit(Kind) : Weapon->Reserve;
+    return FMath::Max(0, Capacity - GetAmmoReserve(Kind)) + FMath::Max(0, Weapon->Capacity - Ammo);
 }
 
 void ABreachPlayer::BuyAmmoAtCrate()
@@ -82,7 +85,7 @@ void ABreachPlayer::BuyAmmoAtCrate()
         return;
     }
     int32& Reserve = AmmoReserves[static_cast<int32>(Kind)];
-    Reserve = FMath::Max(Reserve, Weapon->Reserve);
+    Reserve = FMath::Max(Reserve,HasGameplaySkill(62) ? SkillReserveLimit(Kind) : Weapon->Reserve);
     Ammo = Weapon->Capacity;
     GetWorldTimerManager().ClearTimer(ReloadTimer);
     bReloading = false;
@@ -97,9 +100,11 @@ bool ABreachPlayer::StoreItem(const FBreachItem& Item)
     if (const int32 Amount = BreachItems::AmmoPickupCount(Item.Kind, Item.Charges); Amount > 0)
     {
         if (HasInfiniteReserve(Item.Kind)) { return true; }
-        int32& Reserve = AmmoReserves[static_cast<int32>(BreachItems::CanonicalAmmo(Item.Kind))];
-        if (Reserve == MAX_int32) { return false; }
-        Reserve += FMath::Min(Amount, MAX_int32 - Reserve);
+        const auto Kind=BreachItems::CanonicalAmmo(Item.Kind);
+        int32& Reserve = AmmoReserves[static_cast<int32>(Kind)];
+        const int32 Space=FMath::Max(0,SkillReserveLimit(Kind)-Reserve);
+        if (Space==0) { return false; }
+        Reserve += FMath::Min(Amount,Space);
         return true;
     }
     FBreachItem Stored=Item;
@@ -119,7 +124,14 @@ bool ABreachPlayer::StoreItem(const FBreachItem& Item)
         }
     }
 
-    const int32 EmptySlot = Inventory.IndexOfByPredicate([](const FBreachItem& Entry) { return Entry.IsEmpty(); });
+    const int32 MedicalIndex=InventoryCapacity+(HasGameplaySkill(61) ? 2 : 0);
+    int32 EmptySlot=INDEX_NONE;
+    if (Stored.Kind==EBreachItemKind::Medical && IsMedicalSlot(MedicalIndex) &&
+        Inventory.IsValidIndex(MedicalIndex) && Inventory[MedicalIndex].IsEmpty()) { EmptySlot=MedicalIndex; }
+    for (int32 Index=0; EmptySlot==INDEX_NONE && Index<Inventory.Num(); ++Index)
+    {
+        if (Inventory[Index].IsEmpty() && !IsMedicalSlot(Index)) { EmptySlot=Index; }
+    }
     if (EmptySlot == INDEX_NONE) { return false; }
     Inventory[EmptySlot] = Stored;
     Inventory[EmptySlot].bEquipped = false;
@@ -142,6 +154,8 @@ bool ABreachPlayer::EquipWeaponSlot(int32 Slot)
     {
         EquippedWeaponIndex = WeaponSlots[Slot].Weapon;
         Ammo = FMath::Clamp(WeaponSlots[Slot].LoadedAmmo, 0, GetMagazineSize());
+        if (const auto* State=GetWorld()->GetGameState<ABreachGameState>())
+        { HandlingReadyAt=State->GetServerWorldTimeSeconds()+SkillHandlingTime(); }
     }
     ActiveWeaponSlot = Slot;
     bDevArsenalOpen = false;
@@ -189,6 +203,7 @@ bool ABreachPlayer::HasLuckyNecklace() const
 
 void ABreachPlayer::ToggleInventory()
 {
+    CloseSkills();
     if (bInventoryOpen)
     {
         CloseInventory();
@@ -214,6 +229,7 @@ void ABreachPlayer::ToggleInventory()
 
 void ABreachPlayer::ToggleMap()
 {
+    CloseSkills();
     const auto* State = GetWorld()->GetGameState<ABreachGameState>();
     if (!State || !State->bMapReady) { return; }
     if (!bMapOpen)
@@ -256,7 +272,7 @@ int32 ABreachPlayer::InventorySlotAtCursor() const
     if (Width <= 0 || Height <= 0) { return INDEX_NONE; }
     const FBreachInventoryLayout Grid{FVector2D(Width, Height)};
     const FVector2D Point = FVector2D(X, Y) / Grid.Scale;
-    for (int32 Slot = 0; Slot < WeaponSlotCount + InventoryCapacity; ++Slot)
+    for (int32 Slot = 0; Slot < WeaponSlotCount + Inventory.Num(); ++Slot)
     {
         if (Grid.SlotBounds(Slot).IsInsideOrOn(Point)) { return Slot; }
     }
@@ -295,8 +311,9 @@ void ABreachPlayer::ServerMoveInventory_Implementation(int32 From, int32 To, FGu
     FBreachItem* Source = FindInventorySlot(From);
     FBreachItem* Target = FindInventorySlot(To);
     if (!Source || !Target || Source->IsEmpty() || Source->Id != ExpectedFrom || Target->Id != ExpectedTo) { return; }
-    const auto Fits = [](const FBreachItem& Item, int32 Slot)
+    const auto Fits = [this](const FBreachItem& Item, int32 Slot)
     {
+        if (IsMedicalSlot(Slot-WeaponSlotCount)) { return Item.IsEmpty() || Item.Kind==EBreachItemKind::Medical; }
         return Item.IsEmpty() || Slot >= WeaponSlotCount ||
             (Item.Kind == EBreachItemKind::Weapon && SlotForWeapon(Item.Weapon) == Slot);
     };
@@ -328,7 +345,9 @@ void ABreachPlayer::SelectInventorySlot(FKey Key)
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(Keys); ++Index)
     {
         if (Key != Keys[Index]) { continue; }
-        if (bInventoryOpen) { InventorySelection = Index; }
+        if (!bInventoryOpen && !bMapOpen && !bSkillsOpen && SkillLoot.IsValidIndex(Index))
+        { ServerPickSkillLoot(Index,SkillLoot[Index].Id); }
+        else if (bInventoryOpen) { InventorySelection = Index; }
         else if (Index < WeaponSlotCount) { ServerUseInventory(Index); }
         return;
     }
@@ -381,6 +400,7 @@ void ABreachPlayer::ServerUseInventory_Implementation(int32 SlotIndex)
                 Center = Hit.ImpactPoint + Hit.ImpactNormal * 10;
             }
             Selected = FBreachItem();
+            MulticastSurfaceEffect(static_cast<uint8>(BreachPackEffects::EEffect::Grenade),Center,FVector::UpVector);
             constexpr float Radius = 250;
             for (TActorIterator<ABreachInfected> It(GetWorld()); It; ++It)
             {
@@ -411,10 +431,12 @@ void ABreachPlayer::ServerUseInventory_Implementation(int32 SlotIndex)
             break;
         }
         case EBreachItemKind::Medical:
-            if (Health >= MaxHealth) { ClientFeedback(TEXT("A vida já está cheia."), false); return; }
-            ++Health;
-            Selected = FBreachItem();
-            ClientFeedback(TEXT("Kit médico usado."), false);
+            if (Health >= MaxHealth && DamageRemainder<=0) { ClientFeedback(TEXT("A vida já está cheia."), false); return; }
+            if (TreatmentEndsAt>0) { return; }
+            TreatmentEndsAt=State->GetServerWorldTimeSeconds()+FMath::Max(.1f,
+                BreachSkillTuning::Value(TEXT("TreatmentSeconds"),1.35f)/SkillInteractionSpeed(32));
+            TreatmentItem=Selected.Id;
+            ClientFeedback(TEXT("Aplicando kit médico…"), false);
             break;
         case EBreachItemKind::XPSupply:
             if (GrantXP(Selected.Charges)) { Selected = FBreachItem(); }
@@ -471,20 +493,25 @@ void ABreachPlayer::ServerUseInventory_Implementation(int32 SlotIndex)
             break;
         }
         case EBreachItemKind::Decoy:
+        {
             if (DecoyExpires > GetWorld()->GetTimeSeconds())
             {
                 ClientFeedback(TEXT("Já existe uma distração ativa."), false);
                 return;
             }
             DecoyLocation = FindDropLocation(GetViewRotation().Vector().GetSafeNormal2D() * 300);
-            if (!ABreachPickup::Place(*GetWorld(), Selected, DecoyLocation, this, 7.0f)) { return; }
-            DecoyExpires = GetWorld()->GetTimeSeconds() + 7.0;
+            const float Duration=7.f*(HasGameplaySkill(72) ?
+                1.f+BreachSkillTuning::Value(TEXT("ContainmentDuration"),.25f) : 1.f);
+            if (!ABreachPickup::Place(*GetWorld(), Selected, DecoyLocation, this, Duration)) { return; }
+            DecoyExpires = GetWorld()->GetTimeSeconds()+Duration;
             Selected = FBreachItem();
             ClientFeedback(TEXT("Distração ativa nas proximidades."), false);
             break;
+        }
         case EBreachItemKind::Turret:
             if (!ABreachPickup::Place(*GetWorld(), Selected, FindDropLocation(GetActorForwardVector() * 100),
-                this, 15.0f)) { return; }
+                this, 15.f*(HasGameplaySkill(72) ? 1.f+BreachSkillTuning::Value(TEXT("ContainmentDuration"),.25f) : 1.f)))
+            { return; }
             Selected = FBreachItem();
             ClientFeedback(TEXT("Torreta defensiva implantada."), false);
             break;

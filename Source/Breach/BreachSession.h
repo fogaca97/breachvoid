@@ -81,6 +81,7 @@ public:
     UFUNCTION(NetMulticast, Unreliable) void MulticastLootSound(FVector_NetQuantize Location);
     void PlaySupplyCycle(int32 Marker);
     FBox MapBounds() const;
+    static const TCHAR* RoomLabel(const FBreachChunk& Chunk);
     bool FindInteraction(const ABreachPlayer& Player, int32& DoorId, int32& MarkerId, ABreachPickup*& Pickup,
         class ABreachOperationTarget** Objective = nullptr) const;
 
@@ -90,6 +91,7 @@ public:
 private:
     UFUNCTION() void OnDoors();
     void AssemblePolygonalLayout();
+    void BuildTerrestrialBackdrop();
     UStaticMeshComponent* AddBlock(const FVector& Position, const FVector& Dimensions, const FLinearColor& Color);
     UStaticMeshComponent* AddEnvironmentSkin(UStaticMeshComponent& Block, const TCHAR* Asset, const FVector& Size);
     void ApplyDoorAppearance(int32 Id);
@@ -153,6 +155,10 @@ public:
     void Process(FBreachSpawnPlan& Plan, ABreachGameState& State, const UBreachMapConfig& Config,
         const TArray<ABreachPlayer*>& Players, double Now);
     void Defeat(int32 Id);
+    int32 HordeRoundFor(int32 Id) const
+    {
+        return Records.IsValidIndex(Id) && Records[Id].Origin==EBreachEnemyOrigin::Horde ? Records[Id].Round : INDEX_NONE;
+    }
     int32 CountAlive(int32 HordeRound = INDEX_NONE) const;
 
 private:

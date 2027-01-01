@@ -37,6 +37,8 @@ public:
     UFUNCTION(Exec) void BreachSimularParametro(int32 Parameter, int32 Count, FString FirstSeed);
     BreachMatch::FSetup& GetMatchSetup() { return MatchSetup; }
     bool ValidateMatch() const;
+    bool CanSelectCharacter(int32 Index) const;
+    UFUNCTION(Exec) void BreachPersonagensDev(bool bEnabled);
     void ExitGame();
     void FocusMenu();
 

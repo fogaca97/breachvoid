@@ -1,4 +1,8 @@
 #include "BreachPrototype.h"
+#include "BreachPackEffects.h"
+#include "CascadeFunctionLibrary.h"
+#include "GameFramework/PlayerController.h"
+#include "Particles/ParticleSystemComponent.h"
 
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
@@ -106,6 +110,25 @@ void ABreachPlayer::StartShotEffects(int32 WeaponIndex, const FVector& Location,
         Material->SetScalarParameterValue(TEXT("Strength"), .46f * Puff->Strength);
         Material->SetScalarParameterValue(TEXT("Spread"), .30f);
         Sprite->SetVisibility(true);
+    }
+}
+
+void ABreachPlayer::MulticastSurfaceEffect_Implementation(uint8 Effect,FVector_NetQuantize Location,
+    FVector_NetQuantizeNormal Normal)
+{
+    if (GetNetMode()==NM_DedicatedServer) { return; }
+    const auto* Viewer=GetWorld()->GetFirstPlayerController();
+    if (!Viewer || !Viewer->GetViewTarget()) { return; }
+    const double Range=Effect==static_cast<uint8>(BreachPackEffects::EEffect::Grenade) ? 6500. : 3250.;
+    if (FVector::DistSquared(Viewer->GetViewTarget()->GetActorLocation(),Location)>FMath::Square(Range)) { return; }
+    using BreachPackEffects::EEffect;
+    const auto Kind=static_cast<EEffect>(Effect);
+    if (Kind!=EEffect::Hit && Kind!=EEffect::Concrete && Kind!=EEffect::Blood && Kind!=EEffect::Grenade) { return; }
+    if (auto* Template=BreachPackEffects::Load(Kind))
+    {
+        const float Scale=Kind==EEffect::Grenade ? .53f : Kind==EEffect::Blood ? .30f : .58f;
+        UCascadeFunctionLibrary::SpawnEmitterAtLocation(this,Template,Location+Normal*2,Normal.Rotation(),
+            FVector(Scale),true,EPSCPoolMethod::AutoRelease);
     }
 }
 

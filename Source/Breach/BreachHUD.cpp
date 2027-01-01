@@ -5,10 +5,12 @@
 #include "BreachBrand.h"
 #include "BreachLootBoxes.h"
 #include "BreachMapV2.h"
+#include "BreachSkillTuning.h"
 #include "BreachVisuals.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerInput.h"
 #include "BreachInventoryLayout.h"
+#include "BreachInterfaceAudio.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -68,6 +70,13 @@ void ABreachHUD::DrawHUD()
         if (Symbol) { DrawIcon(Symbol, X+10, Y+6, 24, Accent); }
         Label(Value, X + 14 + IconWidth, Y + 9, 17 * TextWidth / Measured, SteelWhite);
     };
+    const auto EdgeNotice = [&](const FString& Value,float X,float Y,float W,const FLinearColor& Color)
+    {
+        if (Value.IsEmpty()) { return; }
+        Rect(X,Y,W,24,Surface);
+        Rect(X,Y,2,24,Color);
+        Label(Value,X+9,Y+4,FMath::Min(14.f,14.f*(W-18)/FMath::Max(1.f,Measure(Value,14))),Color);
+    };
 
     if (!State->Failure.IsEmpty())
     {
@@ -92,6 +101,122 @@ void ABreachHUD::DrawHUD()
     const ABreachOperation* Op = State->Operation;
     const FString ObjectiveText = Op ? Op->Objective : FString(Objectives[Stage]);
     const bool bWon = Op ? Op->bWon : bComplete;
+    const ABreachRunPlayerState* Progress = Player->GetPlayerState<ABreachRunPlayerState>();
+    const auto SkillKey=[this](FName Action,const TCHAR* Fallback)
+    {
+        if (PlayerOwner && PlayerOwner->PlayerInput)
+        {
+            const auto& Keys=PlayerOwner->PlayerInput->GetKeysForAction(Action);
+            if (!Keys.IsEmpty()) { return Keys[0].Key.GetDisplayName().ToString(); }
+        }
+        return FString(Fallback);
+    };
+    if (Player->IsSkillsOpen() && Progress)
+    {
+        const int32 CharacterIndex=Progress->GetCharacterIndex();
+        if (const auto* Character=BreachMatch::CharacterAt(CharacterIndex))
+        {
+            const auto& Tree=BreachSkills::Trees[CharacterIndex];
+            const float Left=CenterX-500, Top=CenterY-295;
+            const int32 Cursor=Player->GetSkillCursor();
+            const int32 Pending=Progress->GetPendingSkills();
+            const auto PendingStep=BreachSkills::Step(Progress->GetSkillOpportunity());
+            Rect(Left,Top,1000,590,Surface);
+            Rect(Left,Top,1000,2,HazardGold);
+            Label(FString::Printf(TEXT("%s   ·   %s"),Character->Name,Character->Id),Left+24,Top+16,26,SteelWhite);
+            Label(FString::Printf(TEXT("Ciclo %d / 3   ·   Nível %d / 6   ·   %d XP na partida"),
+                Progress->GetCycle(),Progress->GetLevel(),Progress->GetXP()),Left+24,Top+46,16,SteelWhite);
+            const FString PanelKey=SkillKey(TEXT("Skills"),TEXT("H"));
+            const FString ConfirmKey=SkillKey(TEXT("SkillConfirm"),TEXT("V"));
+            const FString SlotOne=SkillKey(TEXT("ActiveSkill1"),TEXT("Q"));
+            const FString SlotTwo=SkillKey(TEXT("ActiveSkill2"),TEXT("X"));
+            Label(FString::Printf(TEXT("%s / Esc  Fechar"),*PanelKey),Left+846,Top+24,15,SteelWhite);
+            const auto* Initial=BreachSkills::At(Tree.Initial);
+            Rect(Left+24,Top+78,952,44,Cursor==0 ? Gunmetal*2.f : Gunmetal);
+            Rect(Left+24,Top+78,3,44,Cursor==0 ? HazardGold : OperationalGreen);
+            Label(FString::Printf(TEXT("INICIAL   ·   %s   ·   %s"),Initial->Id,Initial->Name),Left+38,Top+90,19,SteelWhite);
+            for (int32 Column=0; Column<3; ++Column)
+            {
+                Label(BreachMatch::Builds[Character->Affinities[Column]-1].Name,Left+75+Column*301,Top+132,17,HazardGold);
+            }
+            for (int32 Row=0; Row<5; ++Row)
+            {
+                int32 Chosen=0;
+                for (int32 Id : Tree.Rows[Row]) { Chosen+=Progress->HasSkill(Id); }
+                const int32 NextCycle=1+Chosen;
+                const bool bQueued=NextCycle<Progress->GetCycle() ||
+                    (NextCycle==Progress->GetCycle() && Row+2<=Progress->GetLevel());
+                const float Y=Top+158+Row*49;
+                Label(FString::Printf(TEXT("N%d"),Row+2),Left+27,Y+12,17,SteelWhite);
+                for (int32 Column=0; Column<3; ++Column)
+                {
+                    const int32 Id=Tree.Rows[Row][Column];
+                    const auto* Skill=BreachSkills::At(Id);
+                    const bool bSelected=Cursor==1+Row*3+Column;
+                    const bool bAcquired=Progress->HasSkill(Id);
+                    const bool bEquipped=Progress->GetActiveSkill(0)==Id || Progress->GetActiveSkill(1)==Id;
+                    const bool bAvailable=Progress->CanChooseSkill(Id);
+                    const TCHAR* Status=bEquipped ? TEXT("EQUIPADA") : bAcquired ?
+                        (Skill->bActive ? TEXT("ADQUIRIDA · PODE EQUIPAR") : TEXT("ADQUIRIDA")) :
+                        bAvailable ? TEXT("DISPONÍVEL") : bQueued && Pending>0 ? TEXT("NA FILA") :
+                        NextCycle>Progress->GetCycle() ? TEXT("CICLO POSTERIOR") : TEXT("BLOQUEADA POR NÍVEL");
+                    const float X=Left+74+Column*301;
+                    const FLinearColor Accent=bAvailable ? HazardGold : bAcquired ? OperationalGreen : SteelWhite.CopyWithNewOpacity(.65f);
+                    Rect(X,Y,294,44,bSelected ? Gunmetal*2.f : Gunmetal);
+                    if (bSelected || bAvailable || bAcquired) { Rect(X,Y,3,44,bSelected ? SteelWhite : Accent); }
+                    Label(Skill->Name,X+12,Y+5,17,SteelWhite);
+                    Label(Status,X+12,Y+25,12,Accent);
+                }
+            }
+            const int32 Selected=Cursor==0 ? Tree.Initial : Tree.Rows[(Cursor-1)/3][(Cursor-1)%3];
+            const auto* Detail=BreachSkills::At(Selected);
+            const FString Requirement=Cursor==0 ? FString(TEXT("Concedida no início")) :
+                FString::Printf(TEXT("Nível %d · depende da fila do ciclo"),2+(Cursor-1)/3);
+            Label(FString::Printf(TEXT("%s   ·   %s   ·   %s   ·   %s"),Detail->Id,Detail->Name,Detail->Category,
+                Detail->bActive ? TEXT("Ativa") : TEXT("Passiva")),Left+24,Top+410,19,HazardGold);
+            Label(FString::Printf(TEXT("Efeito previsto: %s   ·   %s"),Detail->Description, *Requirement),
+                Left+24,Top+439,16,SteelWhite);
+            const auto TimerLabel=[&](int32 Skill)
+            {
+                const auto* Definition=BreachSkills::At(Skill);
+                if (!Definition) { return FString(TEXT("Vazio")); }
+                const int32 Remaining=FMath::CeilToInt(Player->SkillTimeLeft(Skill,true));
+                return Remaining>0 ? FString::Printf(TEXT("%s · %ds"),Definition->Name,Remaining) : FString(Definition->Name);
+            };
+            if (Selected==31 || Selected==56 || Selected==57)
+            {
+                const auto Categories=BreachSkillTuning::WeaponCategories();
+                const int32 Limit=Selected==31 ? 3 : Selected==56 ? 2 : Categories.Num();
+                const int32 Fixed=Player->GetSkillSpecialization(Selected);
+                const int32 Choice=Fixed>0 ? Fixed : 1+Player->GetSkillSpecializationPreview()%Limit;
+                const FString Name=Selected==31 ? FString::Printf(TEXT("R%d"),Choice) :
+                    Selected==56 ? FString(Choice==1 ? TEXT("Corpo a corpo") : TEXT("À distância")) :
+                    Categories.IsValidIndex(Choice-1) ? Categories[Choice-1] : FString(TEXT("Categoria indisponível"));
+                Label(FString::Printf(TEXT("%s%s"),*Name,Fixed>0 ? TEXT(" · confirmado") :
+                    TEXT(" · após adquirir: Q/X escolhem, V confirma")),Left+24,Top+464,15,SteelWhite);
+            }
+            else if (Detail->bActive)
+            {
+                using BreachSkillTuning::Value;
+                const float Cooldowns[]={Value(TEXT("BloodlustCooldown"),45),Value(TEXT("DashCooldown"),20),Value(TEXT("ShoveCooldown"),12),
+                    Value(TEXT("TauntCooldown"),40),Value(TEXT("SprintCooldown"),30)};
+                const float Durations[]={Value(TEXT("BloodlustDuration"),8),0,0,Value(TEXT("TauntDuration"),8),Value(TEXT("SprintDuration"),5)};
+                const int32 ActiveIndex=Selected-20;
+                Label(Durations[ActiveIndex]>0 ? FString::Printf(TEXT("Duração %.0fs  ·  Recarga %.0fs"),
+                    Durations[ActiveIndex],Cooldowns[ActiveIndex]) : FString::Printf(TEXT("Instantânea  ·  Recarga %.0fs"),Cooldowns[ActiveIndex]),
+                    Left+24,Top+464,15,SteelWhite);
+            }
+            Label(FString::Printf(TEXT("%s   %s     /     %s   %s"),*SlotOne,*TimerLabel(Progress->GetActiveSkill(0)),
+                *SlotTwo,*TimerLabel(Progress->GetActiveSkill(1))),Left+24,Top+491,17,OperationalGreen);
+            const FString Queue=Progress->GetAcquiredSkills().Num()==16 ? TEXT("PROGRESSÃO MÁXIMA") :
+                Pending>0 ? FString::Printf(TEXT("%d na fila   ·   Próxima escolha: ciclo %d / nível %d"),
+                    Pending,PendingStep.Cycle,PendingStep.Level) : TEXT("Nenhuma escolha pendente");
+            Label(Queue,Left+24,Top+524,17,HazardGold);
+            Label(FString::Printf(TEXT("Setas  Navegar     %s  Confirmar     %s / %s  Equipar habilidade ativa"),
+                *ConfirmKey,*SlotOne,*SlotTwo),Left+24,Top+551,15,SteelWhite);
+            return;
+        }
+    }
     if (Player->IsMapOpen())
     {
         const float Left = Inset + 24;
@@ -138,14 +263,16 @@ void ABreachHUD::DrawHUD()
             }
             for (const auto& P : Outline) { Bounds += P; }
         }
-        const FVector2D Extent = Bounds.GetSize();
+        // In Unreal, +Y is right when facing +X. Keep that orientation on the map.
+        const auto MapVector = [](const FVector2D& V) { return FVector2D(V.Y,-V.X); };
+        const FVector2D Extent(Bounds.GetSize().Y,Bounds.GetSize().X);
         const double Zoom = FMath::Min((Right - Left - 88) / FMath::Max(Extent.X, 1.0),
             (Bottom - Top - 160) / FMath::Max(Extent.Y, 1.0));
         const FVector2D Center(CenterX, (Top + 100 + Bottom - 52) * .5);
         const auto Plot = [&](const FVector2D& P)
         {
             const FVector2D Delta = P - Bounds.GetCenter();
-            return Center + FVector2D(Delta.X, -Delta.Y) * Zoom;
+            return Center + MapVector(Delta)*Zoom;
         };
         const auto Line = [&](const FVector2D& A,const FVector2D& B,const FLinearColor& Color,float Thickness=1.f)
         {
@@ -169,6 +296,7 @@ void ABreachHUD::DrawHUD()
         const FLinearColor LockedColor(.78f,.35f,.27f);
         TArray<FCanvasUVTri> Floors;
         TArray<int32> Indices;
+        const FBreachChunk* CurrentRoom=nullptr;
         for (const FMapRoom& Room : Rooms)
         {
             Indices.Reset();
@@ -188,6 +316,7 @@ void ABreachHUD::DrawHUD()
             const FLinearColor Fill = bHere ? FLinearColor(.080f,.202f,.167f) :
                 Status.Discovery!=EBreachDiscovery::Discovered ? FLinearColor(.039f,.052f,.060f) :
                 Room.Chunk->Corridor.IsEmpty() ? FLinearColor(.074f,.119f,.147f) : FLinearColor(.052f,.084f,.105f);
+            if (bHere) { CurrentRoom=Room.Chunk; }
             for (int32 I=0; I<Indices.Num(); I+=3)
             {
                 Triangle(Floors,Plot(Room.Outline[Indices[I]]),Plot(Room.Outline[Indices[I+1]]),
@@ -207,21 +336,37 @@ void ABreachHUD::DrawHUD()
         }
         if (State->Layout.IsPolygonal())
         {
+            TSet<int32> Labeled;
             for (int32 Index=0; Index<State->Layout.Connections.Num(); ++Index)
             {
                 if (!State->Doors.IsValidIndex(Index)) { continue; }
                 const auto& Door=State->Layout.Connections[Index];
-                const bool bVisible= (State->Zones.IsValidIndex(Door.A) && State->Zones[Door.A].bAccessible) ||
-                    (State->Zones.IsValidIndex(Door.B) && State->Zones[Door.B].bAccessible);
+                if (!State->Layout.Chunks.IsValidIndex(Door.A) || !State->Layout.Chunks.IsValidIndex(Door.B)) { continue; }
+                const auto& A=State->Layout.Chunks[Door.A];
+                const auto& B=State->Layout.Chunks[Door.B];
+                const bool bVisible= (State->Zones.IsValidIndex(A.Zone) && State->Zones[A.Zone].bAccessible) ||
+                    (State->Zones.IsValidIndex(B.Zone) && State->Zones[B.Zone].bAccessible);
                 if (!bVisible || Door.Tangent.IsNearlyZero()) { continue; }
                 const FVector2D Mark=Plot(Door.Opening);
-                const FVector2D Tangent(Door.Tangent.X,-Door.Tangent.Y);
+                const FVector2D Tangent=MapVector(Door.Tangent);
                 const FVector2D Half=Tangent.GetSafeNormal()*FMath::Clamp(Door.Size.X*Zoom*.5,2.,7.);
                 const auto DoorState=State->Doors[Index];
                 const FLinearColor Color=DoorState==EBreachDoorState::Open ? PlayerColor :
                     DoorState==EBreachDoorState::Locked ? LockedColor : HazardGold;
                 Line(Mark-Half,Mark+Half,CarbonBlack,5);
                 Line(Mark-Half,Mark+Half,Color,2.5f);
+                if (CurrentRoom && Player->HasGameplaySkill(51))
+                {
+                    const FBreachChunk* Adjacent=A.Id==CurrentRoom->Id ? &B : B.Id==CurrentRoom->Id ? &A : nullptr;
+                    if (Adjacent && State->Zones.IsValidIndex(Adjacent->Zone) &&
+                        State->Zones[Adjacent->Zone].Discovery==EBreachDiscovery::Discovered && !Labeled.Contains(Adjacent->Id))
+                    {
+                        Labeled.Add(Adjacent->Id);
+                        const auto TextAt=Plot(Adjacent->Interior);
+                        const FString Sector=ABreachGameState::RoomLabel(*Adjacent);
+                        Label(Sector,TextAt.X-Measure(Sector,11)*.5,TextAt.Y-5,11,SteelWhite);
+                    }
+                }
             }
         }
         for (const APlayerState* Teammate : State->PlayerArray)
@@ -241,7 +386,7 @@ void ABreachHUD::DrawHUD()
         }
         const auto Me = Plot(FVector2D(Here));
         const FVector Facing = Player->GetViewRotation().Vector();
-        const FVector2D Direction = FVector2D(Facing.X, -Facing.Y).GetSafeNormal();
+        const FVector2D Direction = MapVector(FVector2D(Facing)).GetSafeNormal();
         const FVector2D Side(-Direction.Y,Direction.X);
         const FVector2D Tip=Me+Direction*13, Tail=Me-Direction*7;
         TArray<FCanvasUVTri> Arrow;
@@ -273,8 +418,50 @@ void ABreachHUD::DrawHUD()
     Rect(Inset, Inset, ObjectiveWidth, 64, Surface);
     Rect(Inset, Inset, 3, 64, ObjectiveAccent);
     Label(TEXT("OBJETIVO"), Inset + 14, Inset + 9, 14, ObjectiveAccent);
+    if (const auto* Profile=Player->GetPlayerState<ABreachRunPlayerState>())
+    {
+        if (const auto* Character=BreachMatch::CharacterAt(Profile->GetCharacterIndex()))
+        {
+            Label(Character->Name,Inset+108,Inset+9,14,SteelWhite);
+        }
+    }
     const float ObjectiveSize = FMath::Min(21.f, 21.f * (ObjectiveWidth-29) / FMath::Max(1.f,Measure(ObjectiveText,21)));
     Label(ObjectiveText, Inset + 14, Inset + 31, ObjectiveSize, SteelWhite);
+    const bool bMissionAlert=Op && !bComplete && !Op->Alert.IsEmpty();
+    if (!Player->IsInventoryOpen() && !Player->GetSkillLoot().IsEmpty())
+    {
+        const auto& Loot=Player->GetSkillLoot();
+        FString Options;
+        for (int32 I=0; I<Loot.Num(); ++I)
+        { Options+=FString::Printf(TEXT("%s%d  %s"),I>0 ? TEXT("   ·   ") : TEXT(""),I+1,Loot[I].Name()); }
+        EdgeNotice(Options,Inset,Inset+(bMissionAlert ? 98.f : 70.f),ObjectiveWidth,HazardGold);
+    }
+    if (Progress && !Player->IsInventoryOpen())
+    {
+        float Y=Height-Inset-230;
+        for (int32 Slot=0; Slot<2; ++Slot)
+        {
+            const int32 Id=Progress->GetActiveSkill(Slot);
+            const auto* Skill=BreachSkills::At(Id);
+            if (!Skill) { continue; }
+            const int32 Ready=FMath::CeilToInt(Player->SkillTimeLeft(Id,true));
+            const FString Key=SkillKey(Slot==0 ? TEXT("ActiveSkill1") : TEXT("ActiveSkill2"),Slot==0 ? TEXT("Q") : TEXT("X"));
+            const FString Status=Ready>0 ? FString::Printf(TEXT("%s  %s · %ds"),*Key,Skill->Name,Ready) :
+                FString::Printf(TEXT("%s  %s"),*Key,Skill->Name);
+            Rect(Width-Inset-200,Y,200,23,Surface);
+            Label(Status,Width-Inset-190,Y+4,14,Ready>0 ? SteelWhite : HazardGold);
+            Y+=26;
+        }
+        if (Player->GetEscalationStacks()>0 || Player->IsFortitudeReady() || Player->IsSkillCamouflaged())
+        {
+            FString Status;
+            if (Player->GetEscalationStacks()>0)
+            { Status=FString::Printf(TEXT("Escalada ×%d · %.0fs  "),Player->GetEscalationStacks(),Player->SkillTimeLeft(17)); }
+            if (Player->IsFortitudeReady()) { Status+=TEXT("Durão pronto  "); }
+            if (Player->IsSkillCamouflaged()) { Status+=TEXT("Camuflado"); }
+            EdgeNotice(Status,Width-Inset-200,Height-Inset-257,200,OperationalGreen);
+        }
+    }
     if (Op && !bComplete)
     {
         if (Op->PublicDeadline>0)
@@ -282,7 +469,7 @@ void ABreachHUD::DrawHUD()
             const int32 Seconds=FMath::Max(0,FMath::CeilToInt(Op->PublicDeadline-State->GetServerWorldTimeSeconds()));
             Label(FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60),Inset+ObjectiveWidth-70,Inset+9,14,HazardGold);
         }
-        if (!Op->Alert.IsEmpty()) { Banner(Op->Alert, Height*.24f, HazardGold); }
+        if (bMissionAlert) { EdgeNotice(Op->Alert,Inset,Inset+70,ObjectiveWidth,HazardGold); }
     }
 
     if (!bComplete)
@@ -321,10 +508,9 @@ void ABreachHUD::DrawHUD()
     const float Bottom = Height - Inset - PanelHeight;
     const FBreachItem* Vest = Player->GetInventory().FindByPredicate([](const FBreachItem& Item)
     {
-        return Item.Kind == EBreachItemKind::Vest && Item.bEquipped && Item.Charges > 0;
+        return Item.Kind == EBreachItemKind::Vest && Item.bEquipped && Item.Charges+Item.ArmorFraction > 0;
     });
     const float ProtectionHeight = Vest ? 28.0f : 0.0f;
-    const ABreachRunPlayerState* Progress = Player->GetPlayerState<ABreachRunPlayerState>();
     if (Progress)
     {
         const int32 XP = Progress->GetXP();
@@ -332,17 +518,25 @@ void ABreachHUD::DrawHUD()
         const int32 Cycle = Progress->GetCycle();
         const int32 NextXP = Progress->GetNextLevelXP();
         const int32 LevelStart = Progress->GetLevelStartXP();
-        const float Top = Bottom - ProtectionHeight - 51;
+        const int32 Pending=Progress->GetPendingSkills();
+        const float Top = Bottom - ProtectionHeight - (Pending>0 ? 70 : 51);
         const float Fraction = NextXP > LevelStart ?
             FMath::Clamp(static_cast<float>(Progress->GetCycleXP() - LevelStart) / (NextXP - LevelStart), 0.0f, 1.0f) : 1.0f;
         Rect(Inset, Top, PanelWidth, 44, Surface);
         DrawIcon(TEXT("chevrons-up"), Inset + 10, Top + 3, 17, HazardGold);
         Label(FString::Printf(TEXT("NÍVEL %d / 6  ·  CICLO %d"), Level, Cycle), Inset + 31, Top + 5, 15, SteelWhite);
-        Label(NextXP == LevelStart ? TEXT("CICLO CONCLUÍDO") :
+        Label(Progress->GetAcquiredSkills().Num()==16 ? TEXT("PROGRESSÃO MÁXIMA") :
+            NextXP == LevelStart ? TEXT("XP DO CICLO COMPLETO") :
             FString::Printf(TEXT("%d / %d XP NO CICLO"), Progress->GetCycleXP(), NextXP),
             Inset + 12, Top + 21, 13, SteelWhite);
         Rect(Inset + 12, Top + 38, PanelWidth - 24, 2, Gunmetal);
         Rect(Inset + 12, Top + 38, (PanelWidth - 24) * Fraction, 2, HazardGold);
+        if (Pending>0)
+        {
+            Rect(Inset,Top+44,PanelWidth,19,Surface);
+            Label(FString::Printf(TEXT("%s  ·  %d escolha(s) pendente(s)"),*SkillKey(TEXT("Skills"),TEXT("H")),Pending),
+                Inset+12,Top+46,13,HazardGold);
+        }
 
         const double Now = GetWorld()->GetTimeSeconds();
         if (ObservedProgress.Get() != Progress)
@@ -352,7 +546,9 @@ void ABreachHUD::DrawHUD()
         }
         else if (XP > ObservedXP)
         {
-            XPNotice = Level != ObservedLevel || Cycle != ObservedCycle ?
+            const bool bLevelUp=Level!=ObservedLevel || Cycle!=ObservedCycle;
+            if (bLevelUp) { BreachInterfaceAudio::Play(Player,BreachInterfaceAudio::EEvent::Open); }
+            XPNotice = bLevelUp ?
                 FString::Printf(TEXT("+%d XP   ·   Nível %d / Ciclo %d"), XP - ObservedXP, Level, Cycle) :
                 FString::Printf(TEXT("+%d XP"), XP - ObservedXP);
             XPNoticeUntil = Now + 2.0;
@@ -360,7 +556,7 @@ void ABreachHUD::DrawHUD()
         ObservedXP = XP;
         ObservedLevel = Level;
         ObservedCycle = Cycle;
-        if (Now < XPNoticeUntil) { Banner(XPNotice, Inset + 72, HazardGold, TEXT("sparkles")); }
+        if (Now < XPNoticeUntil) { EdgeNotice(XPNotice,Inset,Top-28,PanelWidth,HazardGold); }
     }
     const bool bCritical = Player->GetHealth() <= 1;
     const FLinearColor LifeAccent = bCritical ? CriticalRed : OperationalGreen;
@@ -370,8 +566,10 @@ void ABreachHUD::DrawHUD()
     {
         Rect(Inset, Bottom - ProtectionHeight, PanelWidth, ProtectionHeight, Surface);
         Rect(Inset, Bottom - ProtectionHeight, 3, ProtectionHeight, SteelWhite);
-        Label(FString::Printf(TEXT("COLETE  ·  %d %s"), Vest->Charges,
-            Vest->Charges == 1 ? TEXT("IMPACTO") : TEXT("IMPACTOS")),
+        static const int32 VestBase=FBreachItem::Make(EBreachItemKind::Vest).Charges;
+        Label(FString::Printf(TEXT("COLETE  ·  %.1f / %.1f"), Vest->Charges+Vest->ArmorFraction,
+            VestBase*(Player->HasGameplaySkill(28) ?
+                1.f+BreachSkillTuning::Value(TEXT("ArmorCapacity"),.3f) : 1.f)),
             Inset + 36, Bottom - ProtectionHeight + 7, 14, SteelWhite);
         DrawIcon(TEXT("vest"), Inset + 10, Bottom - ProtectionHeight + 4, 21, SteelWhite);
     }
@@ -458,7 +656,7 @@ void ABreachHUD::DrawHUD()
         const float Left = Grid.Left;
         const float Top = Grid.Top;
         const int32 Selection = Player->GetInventorySelection();
-        Rect(Left, Top, GridWidth, 430, Surface);
+        Rect(Left, Top, GridWidth, Grid.Height, Surface);
         Rect(Left, Top, GridWidth, 2, HazardGold);
         Label(TEXT("INVENTÁRIO"), Left + 16, Top + 12, 19, SteelWhite);
         Label(TEXT("ARMAS EQUIPADAS · CARREGADA + RESERVA"), Left + 16, Top + 44, 14, HazardGold);
@@ -506,7 +704,7 @@ void ABreachHUD::DrawHUD()
 
         Label(TEXT("MOCHILA"), Left + 16, Top + 218, 14, SteelWhite);
         const auto& Inventory = Player->GetInventory();
-        for (int32 Index = 0; Index < ABreachPlayer::InventoryCapacity; ++Index)
+        for (int32 Index = 0; Index < Inventory.Num(); ++Index)
         {
             const FBreachItem Item = Inventory.IsValidIndex(Index) ? Inventory[Index] : FBreachItem();
             const int32 Key = Index + ABreachPlayer::WeaponSlotCount;
@@ -515,7 +713,8 @@ void ABreachHUD::DrawHUD()
             const bool bWeapon = Item.Kind == EBreachItemKind::Weapon;
             Rect(X, Y, CardWidth, 60, Gunmetal);
             if (Key == Selection) { Rect(X, Y, CardWidth, 2, HazardGold); }
-            const TCHAR* Type = Item.IsEmpty() ? TEXT("LIVRE") : bWeapon ? TEXT("ARMA RESERVA") : TEXT("ITEM");
+            const TCHAR* Type = Player->IsMedicalSlot(Index) ? TEXT("MEDICAMENTOS") :
+                Item.IsEmpty() ? TEXT("LIVRE") : bWeapon ? TEXT("ARMA RESERVA") : TEXT("ITEM");
             Label(FString::Printf(TEXT("%d  %s"), Key + 1, Type), X + 10, Y + 8, 13,
                 bWeapon ? HazardGold : SteelWhite);
             DrawIcon(BreachVisuals::IconForItem(Item), X + CardWidth - 49, Y + 13, 36, BreachVisuals::ItemTint(Item.Kind));
@@ -562,17 +761,35 @@ void ABreachHUD::DrawHUD()
         return;
     }
 
-    Banner(TEXT("Tab  Inventário"), Height - Inset - 36, Gunmetal);
-    if (Player->IsDevArsenalAvailable())
+    if (Player->IsDevArsenalOpen())
     {
-        Banner(Player->IsDevArsenalOpen() ? TEXT("Arsenal Dev   K Anterior   L Próxima   J Fechar") :
-            TEXT("J  Arsenal Dev"), Height - Inset - 80, HazardGold);
+        EdgeNotice(TEXT("Arsenal Dev · K / L trocar · J fechar"),AmmoX,AmmoTop-53,PanelWidth,HazardGold);
     }
 
     Rect(CenterX - 9, CenterY - 0.5f, 5, 1, SteelWhite);
     Rect(CenterX + 4, CenterY - 0.5f, 5, 1, SteelWhite);
     Rect(CenterX - 0.5f, CenterY - 9, 1, 5, SteelWhite);
     Rect(CenterX - 0.5f, CenterY + 4, 1, 5, SteelWhite);
+    const auto Mark=Player->GetHitMark();
+    const double Remaining=Player->GetHitMarkTime()-GetWorld()->GetTimeSeconds();
+    if (Mark!=EBreachHitMark::None && Remaining>0.)
+    {
+        const bool bKill=Mark==EBreachHitMark::Kill;
+        const bool bBlocked=Mark==EBreachHitMark::Blocked;
+        const FLinearColor Base=bKill ? CriticalRed : Mark==EBreachHitMark::Critical ? HazardGold :
+            bBlocked ? FLinearColor(.45f,.48f,.53f) : SteelWhite;
+        const auto Color=Base.CopyWithNewOpacity(FMath::Clamp(float(Remaining/.065),0.f,1.f));
+        for (const float X : {-1.f,1.f})
+        {
+            for (const float Y : {-1.f,1.f})
+            {
+                const float Inner=bBlocked ? 7.f : 5.f;
+                const float Outer=bKill ? 12.f : bBlocked ? 9.f : 10.f;
+                DrawLine((CenterX+X*Inner)*Scale,(CenterY+Y*Inner)*Scale,
+                    (CenterX+X*Outer)*Scale,(CenterY+Y*Outer)*Scale,Color,(bKill ? 2.f : 1.3f)*Scale);
+            }
+        }
+    }
 
     if (Player->HasLuckyNecklace())
     {
@@ -679,13 +896,15 @@ void ABreachHUD::DrawHUD()
         }
     }
     if (Prompt.StartsWith(TEXT("E  "))) { Prompt = InteractKey + Prompt.Mid(1); }
-    Banner(Prompt, CenterY + 42, HazardGold, Symbol);
-    const FString Feedback = Player->GetFeedback();
-    const TCHAR* FeedbackIcon = Feedback == TEXT("Acerto eficaz") || Feedback.StartsWith(TEXT("Perfuração")) ? TEXT("crosshair") :
-        Feedback == TEXT("Acerto ineficaz") ? TEXT("shield-minus") :
-        Feedback == TEXT("Acerto crítico") ? TEXT("target") :
-        Feedback.StartsWith(TEXT("Inventário cheio")) ? TEXT("circle-alert") :
-        Feedback.StartsWith(TEXT("Sem munição compatível")) ? TEXT("ban") : nullptr;
-    Banner(Feedback == TEXT("Disparo") ? FString() : Feedback, CenterY + (Prompt.IsEmpty() ? 42 : 84),
-        FeedbackIcon ? SteelWhite : Gunmetal, FeedbackIcon);
+    if (!Prompt.IsEmpty())
+    {
+        const float TextWidth=FMath::Min(Width*.5f,FMath::Max(1.f,Measure(Prompt,15)));
+        const float IconWidth=Symbol ? 20.f : 0.f;
+        const float X=CenterX-(TextWidth+IconWidth)*.5f;
+        if (Symbol) { DrawIcon(Symbol,X,CenterY+37,16,HazardGold); }
+        const float Size=15.f*TextWidth/FMath::Max(1.f,Measure(Prompt,15));
+        Label(Prompt,X+IconWidth+1,CenterY+38,Size,CarbonBlack);
+        Label(Prompt,X+IconWidth,CenterY+37,Size,SteelWhite);
+    }
+    EdgeNotice(Player->GetFeedback(),AmmoX,AmmoTop-28,PanelWidth,SteelWhite);
 }

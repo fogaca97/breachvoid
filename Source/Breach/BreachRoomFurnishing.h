@@ -17,6 +17,15 @@ namespace BreachRoomFurnishing
         EForm Secondary;
         bool bIsland;
     };
+    struct FImportedPiece
+    {
+        const TCHAR* Mesh;
+        FVector Position;
+        FVector Size;
+        double YawDegrees=0.;
+        bool bSolid=true;
+    };
+    TConstArrayView<FImportedPiece> ImportedSet(int32 Room,EForm Form,bool bIsland);
     FRoomFurniture ForRoom(int32 Room, int32 Variant);
     FVector Footprint(EForm Kind);
     void Place(EForm Kind, int32 Room, const FVector2D& Center, double Yaw, int32 Degradation, int32 Seed,

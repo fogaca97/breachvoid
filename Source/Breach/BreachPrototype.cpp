@@ -3,6 +3,9 @@
 #include "BreachVisuals.h"
 #include "BreachOperations.h"
 #include "BreachSurvival.h"
+#include "BreachSkillTuning.h"
+#include "BreachPackEffects.h"
+#include "BreachInterfaceAudio.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -181,6 +184,14 @@ void ABreachPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME_CONDITION(ABreachPlayer, WeaponSlots, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ABreachPlayer, ActiveWeaponSlot, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ABreachPlayer, DefenseCharges, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, SkillExpires, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, SkillCooldowns, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, EscalationStacks, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, SkillLastDamageAt, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, EffectiveReloadDuration, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, SkillLoot, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, SkillSpecializations, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ABreachPlayer, HandlingReadyAt, COND_OwnerOnly);
 }
 
 void ABreachPlayer::GetActorEyesViewPoint(FVector& Location, FRotator& Rotation) const
@@ -192,6 +203,7 @@ void ABreachPlayer::GetActorEyesViewPoint(FVector& Location, FRotator& Rotation)
 void ABreachPlayer::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (HasAuthority() || IsLocallyControlled()) { TickSkillEffects(DeltaSeconds); }
     if (HasAuthority() && IsSurvival())
     {
         const double Now = GetWorld()->GetTimeSeconds();
@@ -219,8 +231,9 @@ void ABreachPlayer::Tick(float DeltaSeconds)
 
     const float WeaponKick = VisualRecoil;
     const float SideKick=VisualRecoilSide;
-    VisualRecoil *= FMath::Exp(-(CameraRecoil>.01f ? 7.8f : 11.f)*DeltaSeconds);
-    VisualRecoilSide *= FMath::Exp(-9.5f * DeltaSeconds);
+    const float Recovery=HasGameplaySkill(13) ? 1.f+BreachSkillTuning::Value(TEXT("SteadyRecovery"),.2f) : 1.f;
+    VisualRecoil *= FMath::Exp(-(CameraRecoil>.01f ? 7.8f : 11.f)*DeltaSeconds*Recovery);
+    VisualRecoilSide *= FMath::Exp(-9.5f * DeltaSeconds*Recovery);
     Camera->ClearAdditiveOffset();
     if (CameraRecoil > .01f && ShotCameraMotion > 0.f)
     {
@@ -232,7 +245,9 @@ void ABreachPlayer::Tick(float DeltaSeconds)
     }
     ShotRecoilAge += DeltaSeconds;
     CameraRecoil *= FMath::Exp(-12.f * DeltaSeconds);
-    const float ReloadPose = bReloading ? FMath::Sin(PI * GetReloadProgress()) : 0;
+    const auto* PoseState=GetWorld()->GetGameState<ABreachGameState>();
+    const float DrawPose=PoseState ? FMath::Clamp(float((HandlingReadyAt-PoseState->GetServerWorldTimeSeconds())*5),0.f,1.f) : 0.f;
+    const float ReloadPose = bReloading ? FMath::Sin(PI * GetReloadProgress()) : DrawPose*.72f;
     const FVector Eye = Camera->GetComponentLocation();
     const FTransform View = Camera->GetComponentTransform();
     const FCollisionQueryParams ObstacleQuery(SCENE_QUERY_STAT(BreachWeaponClearance),false,this);
@@ -290,6 +305,14 @@ void ABreachPlayer::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Tab, IE_Pressed, this, &ABreachPlayer::ToggleInventory);
     Input->BindKey(EKeys::M, IE_Pressed, this, &ABreachPlayer::ToggleMap);
     Input->BindKey(EKeys::CapsLock, IE_Pressed, this, &ABreachPlayer::ToggleMap);
+    Input->BindAction(TEXT("Skills"),IE_Pressed,this,&ABreachPlayer::ToggleSkills);
+    Input->BindAction(TEXT("SkillConfirm"),IE_Pressed,this,&ABreachPlayer::ConfirmSkill);
+    Input->BindAction(TEXT("ActiveSkill1"),IE_Pressed,this,&ABreachPlayer::ActiveSkillOne);
+    Input->BindAction(TEXT("ActiveSkill2"),IE_Pressed,this,&ABreachPlayer::ActiveSkillTwo);
+    Input->BindKey(EKeys::Left,IE_Pressed,this,&ABreachPlayer::SkillLeft);
+    Input->BindKey(EKeys::Right,IE_Pressed,this,&ABreachPlayer::SkillRight);
+    Input->BindKey(EKeys::Up,IE_Pressed,this,&ABreachPlayer::SkillUp);
+    Input->BindKey(EKeys::Down,IE_Pressed,this,&ABreachPlayer::SkillDown);
     Input->BindKey(EKeys::F, IE_Pressed, this, &ABreachPlayer::UseInventorySelection);
     Input->BindKey(EKeys::G, IE_Pressed, this, &ABreachPlayer::DropInventorySelection);
     for (const FKey& Key : {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine})
@@ -465,8 +488,12 @@ void ABreachPlayer::ServerSetSprinting_Implementation(bool bEnabled)
 
 void ABreachPlayer::UpdateRunSpeed()
 {
+    if (Health<=0) { return; }
+    const bool bSprinting=bSprintHeld && !bIsCrouched;
     GetCharacterMovement()->MaxWalkSpeed = bOperationCarry ? WalkSpeed * .55f :
-        bSprintHeld && !bIsCrouched ? SprintSpeed : WalkSpeed;
+        (bSprinting ? SprintSpeed : WalkSpeed)*SkillMovement(bSprinting);
+    if (TreatmentEndsAt>0 && IsSkillSolo() && HasGameplaySkill(73))
+    { GetCharacterMovement()->MaxWalkSpeed=WalkSpeed*BreachSkillTuning::Value(TEXT("ParamedicWalk"),.4f); }
 }
 
 void ABreachPlayer::StartCrouch()
@@ -539,7 +566,7 @@ void ABreachPlayer::MoveRight(float Value)
 void ABreachPlayer::StartFiring()
 {
     if (bInventoryOpen) { BeginInventoryDrag(); return; }
-    if (bMapOpen) { return; }
+    if (bMapOpen || bSkillsOpen) { return; }
     if (Health > 0 && !IsPreviewOnlyWeapon())
     {
         ServerSetFireHeld(true);
@@ -578,6 +605,7 @@ void ABreachPlayer::FireRound()
         (bOperationCarry && (ActiveWeaponSlot != 1 || DevWeaponIndex != EquippedWeaponIndex)) ||
         Weapon->bPreviewOnly || bReloading || Now + .001 < NextFireAt ||
         !State || !State->bMapReady || State->Mission == EBreachMission::Complete) { return; }
+    if (State->GetServerWorldTimeSeconds()<HandlingReadyAt || TreatmentEndsAt>0) { return; }
 
     FBreachItem* Active=IsSurvival() && WeaponSlots.IsValidIndex(ActiveWeaponSlot) && DevWeaponIndex==EquippedWeaponIndex ?
         &WeaponSlots[ActiveWeaponSlot] : nullptr;
@@ -597,12 +625,16 @@ void ABreachPlayer::FireRound()
         }
         Ammo -= Weapon->Cost;
     }
-    NextFireAt = Now + 1.0 / Weapon->AttacksPerSecond;
+    NextFireAt = Now + SkillAttackInterval(*Weapon);
+    SkillFiredAt=State->GetServerWorldTimeSeconds();
+    if (SkillExpires.IsValidIndex(42)) { SkillExpires[42]=0; SkillCrouchedSince=-1; }
     FVector Start;
     FRotator View;
     GetActorEyesViewPoint(Start, View);
     const FVector Direction = View.Vector();
     const bool bMelee = Weapon->AmmoFamily == BreachMatch::EAmmoFamily::Melee;
+    const bool bSkillPierce=!bMelee && HasGameplaySkill(18);
+    const bool bCleave=bMelee && HasGameplaySkill(46);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(BreachFire), false, this);
     if (Weapon->Capacity > 0)
     {
@@ -615,13 +647,19 @@ void ABreachPlayer::FireRound()
         MulticastWeaponShot(DevWeaponIndex, Start+Direction*FlashDistance, Direction);
     }
     if (bMelee) { Start = FMath::Lerp(GetActorLocation(), Start, .35); }
+    const FVector Origin=Start;
 
     const double Critical = FMath::FRand() * 100 < Weapon->CriticalChance ? Weapon->CriticalMultiplier : 1.0;
-    double RemainingRange = Weapon->Range * 100;
+    const double BaseRange=Weapon->Range*100;
+    const double ExtraRange=!bMelee && HasGameplaySkill(54) ? BaseRange*BreachSkillTuning::Value(TEXT("RangeExtension"),.25f) : 0.;
+    double RemainingRange=BaseRange+ExtraRange;
     float RelativeSpeed = 1.0f;
     int32 Damaged = 0;
     bool bHitInfected = false;
-    for (int32 Target = 0; Target < Weapon->Penetration.MaxTargets && RemainingRange > 0; ++Target)
+    bool bEliminated=false;
+    TWeakObjectPtr<ABreachInfected> PrimaryHit;
+    const int32 MaxTargets=bSkillPierce || bCleave ? 2 : Weapon->Penetration.MaxTargets;
+    for (int32 Target = 0; Target < MaxTargets && RemainingRange > 0; ++Target)
     {
         FHitResult Hit;
         const FVector End = Start + Direction * RemainingRange;
@@ -635,6 +673,16 @@ void ABreachPlayer::FireRound()
             GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Query);
         }
         auto* Infected = Cast<ABreachInfected>(Hit.GetActor());
+        if (Target==0 && Hit.bBlockingHit && !Infected && Now>=NextSurfaceEffectAt)
+        {
+            using BreachPackEffects::EEffect;
+            const auto* Component=Hit.GetComponent();
+            const auto* Material=Component ? Component->GetMaterial(0) : nullptr;
+            const auto Effect=Material && Material->GetName().Contains(TEXT("Concrete")) ?
+                EEffect::Concrete : EEffect::Hit;
+            MulticastSurfaceEffect(static_cast<uint8>(Effect),Hit.ImpactPoint,Hit.ImpactNormal);
+            NextSurfaceEffectAt=Now+.08;
+        }
         if (!bMelee && !Infected && State->Operation)
         {
             if (auto* TargetActor = Cast<ABreachOperationTarget>(Hit.GetActor()))
@@ -646,19 +694,38 @@ void ABreachPlayer::FireRound()
         bHitInfected = true;
         const int32 Resistance = Infected->GetResistanceTier();
         Query.AddIgnoredActor(Infected);
-        const float Damage = static_cast<float>(Weapon->Damage * Critical) * FMath::Square(RelativeSpeed);
-        if (!Infected->ReceiveImpact(Damage, this, Weapon->DamageTier, &Hit.ImpactPoint, DevWeaponIndex)) { break; }
+        const float Secondary=Target>0 && (bSkillPierce || bCleave) ?
+            BreachSkillTuning::Value(TEXT("SkillSecondImpact"),.6f) : 1.f;
+        const double Distance=FVector::Distance(Origin,Hit.ImpactPoint);
+        const float Falloff=ExtraRange>0 ? FMath::Clamp(float(1.-(Distance-BaseRange)/ExtraRange),0.f,1.f) : 1.f;
+        const float Damage = static_cast<float>(Weapon->Damage * Critical) * FMath::Square(RelativeSpeed)*Secondary*Falloff;
+        if (!Infected->ReceiveImpact(Damage, this, Weapon->DamageTier, &Hit.ImpactPoint, DevWeaponIndex,
+            Distance)) { break; }
+        bEliminated |= Infected->IsActorBeingDestroyed();
+        if (Target==0 && Now>=NextSurfaceEffectAt)
+        {
+            MulticastSurfaceEffect(static_cast<uint8>(BreachPackEffects::EEffect::Blood),Hit.ImpactPoint,Hit.ImpactNormal);
+            NextSurfaceEffectAt=Now+.08;
+        }
+        if (Target==0) { PrimaryHit=Infected; }
+        if (bMelee && HasGameplaySkill(47))
+        {
+            const float Impact=BreachSkillTuning::Value(TEXT("BruteImpact"),.4f);
+            Infected->ApplySkillStagger(Direction.GetSafeNormal2D(),45.f*Impact,.5f*Impact);
+        }
         ++Damaged;
-        const float Retention = FMath::Max(0.0f,
+        if (bCleave) { continue; }
+        const float Retention = FMath::Max(bSkillPierce ? .65f : 0.f,
             Weapon->Penetration.SpeedRetention - .10f * FMath::Max(0, Resistance - 1));
         RelativeSpeed *= Retention;
         if (RelativeSpeed < .38f) { break; }
         Start = Hit.ImpactPoint + Direction * .1;
         RemainingRange = (RemainingRange - Hit.Distance - .1) * Retention;
     }
-    const FString ShotFeedback = Damaged > 1 ? FString::Printf(TEXT("Perfuração · %d alvos atingidos"), Damaged) :
-        FString(Damaged == 1 ? (Critical > 1 ? TEXT("Acerto crítico") : TEXT("Acerto eficaz")) :
-            bHitInfected ? TEXT("Acerto ineficaz") : TEXT("Ataque"));
+    if (!bMelee) { RecordSkillShot(PrimaryHit.Get()); }
+    const auto Mark=bEliminated ? EBreachHitMark::Kill :
+        Damaged>0 ? (Critical>1 ? EBreachHitMark::Critical : EBreachHitMark::Hit) :
+        bHitInfected ? EBreachHitMark::Blocked : EBreachHitMark::None;
     if (Active)
     {
         if (Active->Durability>0 && (!bMelee || bHitInfected))
@@ -677,7 +744,8 @@ void ABreachPlayer::FireRound()
             Active->bOverheated=Active->Heat>=100;
         }
     }
-    ClientFeedback(Active && Active->Durability==0 ? FString(TEXT("Arma quebrada · use um kit de reparo.")) : ShotFeedback, true);
+    ClientFeedback(Active && Active->Durability==0 ? FString(TEXT("Arma quebrada · use um kit de reparo.")) : FString(),
+        true,false,Mark);
 }
 
 void ABreachPlayer::MulticastWeaponShot_Implementation(int32 WeaponIndex, FVector_NetQuantize Location,
@@ -732,7 +800,8 @@ int32 ABreachPlayer::GetMagazineSize() const
 float ABreachPlayer::GetReloadDuration() const
 {
     const auto* Weapon = BreachMatch::WeaponAt(EquippedWeaponIndex);
-    return Weapon ? static_cast<float>(Ammo > 0 ? Weapon->PartialReload : Weapon->EmptyReload) : 1.35f;
+    if (bReloading && EffectiveReloadDuration>0) { return EffectiveReloadDuration; }
+    return Weapon ? SkillReloadTime(*Weapon) : 1.35f;
 }
 
 void ABreachPlayer::ServerReload_Implementation()
@@ -750,6 +819,7 @@ void ABreachPlayer::ServerReload_Implementation()
         ClientFeedback(TEXT("Sem munição compatível na reserva."), false);
         return;
     }
+    EffectiveReloadDuration=GetReloadDuration();
     bReloading = true;
     OnReloading();
     GetWorldTimerManager().SetTimer(ReloadTimer, this, &ABreachPlayer::FinishReload, GetReloadDuration());
@@ -797,6 +867,9 @@ void ABreachPlayer::ServerReleaseInteract_Implementation()
 {
     ForceDoor=INDEX_NONE;
     DoorForceProgress=0;
+    TimedSearch=INDEX_NONE;
+    TimedDevice.Reset();
+    TimedInteractionEnds=0;
 }
 
 void ABreachPlayer::ServerRestartRound_Implementation()
@@ -804,7 +877,7 @@ void ABreachPlayer::ServerRestartRound_Implementation()
     if (ABreachGameMode* Mode = GetWorld()->GetAuthGameMode<ABreachGameMode>()) { Mode->TryRestart(); }
 }
 
-void ABreachPlayer::ReceiveHit(int32 Damage, bool bBite)
+void ABreachPlayer::ReceiveHit(int32 Damage, bool bBite,int32 SourceTier)
 {
     if (!HasAuthority() || Health <= 0) { return; }
     const ABreachGameMode* Mode = GetWorld()->GetAuthGameMode<ABreachGameMode>();
@@ -813,6 +886,15 @@ void ABreachPlayer::ReceiveHit(int32 Damage, bool bBite)
     if (!State || State->Mission == EBreachMission::Complete) { return; }
     ServerReleaseInteract_Implementation();
 
+    using BreachSkillTuning::Value;
+    const double Now=State->GetServerWorldTimeSeconds();
+    if (SourceTier>=0 && IsFortitudeReady())
+    {
+        SkillLastDamageAt=Now;
+        ClientFeedback(TEXT("Durão · impacto neutralizado"),false);
+        return;
+    }
+    float LifeDamage=FMath::Max(1,Damage)*SkillIncomingDamage(SourceTier);
     if (DefenseCharges > 0)
     {
         --DefenseCharges;
@@ -821,20 +903,49 @@ void ABreachPlayer::ReceiveHit(int32 Damage, bool bBite)
     }
     for (FBreachItem& Item : Inventory)
     {
-        if (Item.Kind != EBreachItemKind::Vest || !Item.bEquipped || Item.Charges <= 0) { continue; }
-        if (--Item.Charges == 0)
+        if (Item.Kind != EBreachItemKind::Vest || !Item.bEquipped || Item.Charges+Item.ArmorFraction<=0) { continue; }
+        const float Available=Item.Charges+Item.ArmorFraction;
+        const float Remaining=FMath::Max(0.f,Available-1.f);
+        if (Remaining<=0)
         {
             Item = FBreachItem();
             ClientFeedback(TEXT("Impacto absorvido. Colete destruído."), false);
         }
-        else { ClientFeedback(TEXT("O colete absorveu o impacto."), false); }
-        return;
+        else
+        {
+            Item.Charges=FMath::FloorToInt(Remaining);
+            Item.ArmorFraction=Remaining-Item.Charges;
+            ClientFeedback(TEXT("O colete absorveu o impacto."), false);
+        }
+        if (Available>=1.f) { return; }
+        LifeDamage*=1.f-Available;
+        break;
     }
 
-    Health = FMath::Max(0, Health - FMath::Max(1, Damage));
+    SkillLastDamageAt=Now;
+    TreatmentEndsAt=0;
+    const float Before=Health-DamageRemainder;
+    float Life=FMath::Max(0.f,Before-LifeDamage);
+    if (Life<=0 && ConsumeSacrificeItem()) { Life=1.f; }
+    Health=FMath::CeilToInt(Life);
+    DamageRemainder=Health-Life;
+    const float Critical=MaxHealth*Value(TEXT("CriticalHealth"),.3334f);
+    if (Life>0 && Life<=Critical && Before>Critical)
+    {
+        if (HasGameplaySkill(68) && SkillTimeLeft(68,true)<=0)
+        { SetSkillEffect(68,Value(TEXT("AdrenalineDuration"),5),Value(TEXT("AdrenalineCooldown"),60)); }
+        if (IsSkillSolo() && HasGameplaySkill(67) && SkillTimeLeft(67,true)<=0)
+        { SetSkillEffect(67,Value(TEXT("LastStandDuration"),8),Value(TEXT("LastStandCooldown"),60)); }
+    }
     ClientFeedback(TEXT("Voce foi atingido"), false, bBite);
     if (Health == 0)
     {
+        ClearSkillEffects();
+        if (auto* Profile=GetPlayerState<ABreachRunPlayerState>())
+        {
+            Profile->MarkIncapacitated();
+            Profile->EndSkillProgression();
+        }
         GetWorldTimerManager().ClearTimer(ReloadTimer);
         GetWorldTimerManager().ClearTimer(AutomaticFireTimer);
         bReloading = false;
@@ -849,16 +960,28 @@ void ABreachPlayer::ClientSupplyCycle_Implementation(int32 Marker)
     if (auto* State=GetWorld()->GetGameState<ABreachGameState>()) { State->PlaySupplyCycle(Marker); }
 }
 
-void ABreachPlayer::ClientFeedback_Implementation(const FString& Message, bool bRecoil, bool bBite)
+void ABreachPlayer::ClientFeedback_Implementation(const FString& Message,bool bRecoil,bool bBite,EBreachHitMark Mark)
 {
-    Feedback = Message;
-    FeedbackUntil = GetWorld()->GetTimeSeconds() + 1.2;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if (!bRecoil || !Message.IsEmpty())
+    {
+        Feedback=Message;
+        FeedbackUntil=Now+1.2;
+    }
+    if (Mark!=EBreachHitMark::None &&
+        (HitMark!=EBreachHitMark::Kill || Mark==EBreachHitMark::Kill || Now>=HitMarkUntil))
+    {
+        if (Mark==EBreachHitMark::Kill && (HitMark!=Mark || Now>=HitMarkUntil))
+        { BreachInterfaceAudio::Play(this,BreachInterfaceAudio::EEvent::Confirm); }
+        HitMark=Mark;
+        HitMarkUntil=Now+(Mark==EBreachHitMark::Kill ? .19 : .12);
+    }
     if (bRecoil)
     {
         const auto* Weapon = BreachMatch::WeaponAt(DevWeaponIndex);
         if (Weapon && Weapon->Capacity > 0)
         {
-            const float Weight = ShotWeight(*Weapon);
+            const float Weight = ShotWeight(*Weapon)*SkillRecoil(*Weapon);
             constexpr float Pattern[]={.72f,.93f,.42f,-.48f,-.84f,-.53f,.30f,-.36f};
             const float Side=Pattern[RecoilPatternIndex];
             RecoilPatternIndex=(RecoilPatternIndex+1)%UE_ARRAY_COUNT(Pattern);
@@ -974,6 +1097,10 @@ void ABreachInfected::ConfigureSpawn(int32 Id, const FBreachEnemyChoice& Choice,
     HitPoints = MaxHitPoints;
     ResistanceTier = FMath::Clamp(Choice.ResistanceTier, 0, 3);
     PhasesLeft = FMath::Max(0, Choice.BossPhases);
+    bSkillBoss=PhasesLeft>0;
+    bSkillAberration=Choice.EnemyType==TEXT("ENM-15") || Choice.EnemyType==TEXT("ENM-16") ||
+        Choice.EnemyType==TEXT("ENM-17") || Choice.EnemyType==TEXT("ENM-18");
+    bSkillSensory=Choice.EnemyType==TEXT("ENM-12");
     XPReward = FMath::Max(0, Choice.XPReward);
     AttackDamage = FMath::Max(1, Choice.AttackDamage);
     AttackRange = FMath::Max(100.0f, Choice.AttackRange);
@@ -1048,6 +1175,7 @@ void ABreachInfected::Tick(float DeltaSeconds)
             Pose == 1 ? FMath::Clamp(Speed / 190.0, .65, 1.45) : 1.0);
     }
     if (!HasAuthority()) { return; }
+    if (GetWorld()->GetTimeSeconds()<SkillStaggerUntil) { return; }
     const ABreachGameState* State = GetWorld()->GetGameState<ABreachGameState>();
     AAIController* AI = Cast<AAIController>(GetController());
     if (!State || !State->bMapReady || !AI) { return; }
@@ -1088,6 +1216,10 @@ void ABreachInfected::Tick(float DeltaSeconds)
             }
         }
         const double Distance = FVector::DistSquared(Player->GetActorLocation(), GetActorLocation());
+        if (!IsSkillSpecial() && !bSkillSensory && Player->IsSkillCamouflaged() &&
+            !DetectedPlayers.Contains(TWeakObjectPtr<ABreachPlayer>(Player)) &&
+            Distance>FMath::Square(BreachSkillTuning::Value(TEXT("VisualDetectionRange"),1800)*
+                (1.f-BreachSkillTuning::Value(TEXT("CamouflageReduction"),.50f)))) { continue; }
         if (Distance < BestDistance)
         {
             BestDistance = Distance;
@@ -1098,6 +1230,13 @@ void ABreachInfected::Tick(float DeltaSeconds)
     {
         AI->StopMovement();
         return;
+    }
+    if (ABreachPlayer* Taunted=SkillTauntTarget.Get(); Taunted && Taunted->GetHealth()>0 &&
+        GetWorld()->GetTimeSeconds()<SkillTauntUntil &&
+        (OperationArena==INDEX_NONE || (State->Operation && State->Operation->ContainsInZone(OperationArena,Taunted->GetActorLocation()))))
+    {
+        Target=Taunted;
+        bDistracted=false;
     }
 
     const double Now = GetWorld()->GetTimeSeconds();
@@ -1134,7 +1273,7 @@ void ABreachInfected::Tick(float DeltaSeconds)
         if (Now >= AttackStateUntil)
         {
             ABreachPlayer* Victim = WindupTarget.Get();
-            if (CanStrike(Victim)) { Victim->ReceiveHit(AttackDamage); }
+            if (CanStrike(Victim)) { Victim->ReceiveHit(AttackDamage,true,bSkillBoss ? 0 : ResistanceTier); }
             if (State->Operation && CanStrikeRobot(WindupRobot.Get())) { State->Operation->RobotStruck(*WindupRobot.Get()); }
             WindupTarget.Reset();
             WindupRobot.Reset();
@@ -1156,6 +1295,7 @@ void ABreachInfected::Tick(float DeltaSeconds)
     }
     if (CanStrike(Target))
     {
+        DetectedPlayers.Add(TWeakObjectPtr<ABreachPlayer>(Target));
         AI->StopMovement();
         const FVector Facing = Target->GetActorLocation() - GetActorLocation();
         SetActorRotation(FRotator(0, Facing.Rotation().Yaw, 0));
@@ -1166,8 +1306,11 @@ void ABreachInfected::Tick(float DeltaSeconds)
     else if (Now >= NextMoveAt)
     {
         NextMoveAt = Now + 0.55;
-        if (AI->MoveToActor(Target, 55, false, true, true, nullptr, false) == EPathFollowingRequestResult::Failed &&
-            OperationArena == INDEX_NONE)
+        if (AI->MoveToActor(Target, 55, false, true, true, nullptr, false) != EPathFollowingRequestResult::Failed)
+        {
+            DetectedPlayers.Add(TWeakObjectPtr<ABreachPlayer>(Target));
+        }
+        else if (OperationArena == INDEX_NONE)
         {
             // A nearer player may be separated by a sealed route. Try other players before waiting.
             for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
@@ -1177,6 +1320,7 @@ void ABreachInfected::Tick(float DeltaSeconds)
                 if (Other && Other != Target && Other->GetHealth() > 0 &&
                     AI->MoveToActor(Other, 55, false, true, true, nullptr, false) != EPathFollowingRequestResult::Failed)
                 {
+                    DetectedPlayers.Add(TWeakObjectPtr<ABreachPlayer>(Other));
                     break;
                 }
             }
@@ -1185,7 +1329,7 @@ void ABreachInfected::Tick(float DeltaSeconds)
 }
 
 bool ABreachInfected::ReceiveImpact(float Impact, ABreachPlayer* Eliminator, int32 DamageTier,
-    const FVector* HitPoint, int32 CausalWeapon)
+    const FVector* HitPoint, int32 CausalWeapon, double ImpactDistance)
 {
     if (!HasAuthority() || IsActorBeingDestroyed() || Impact <= 0 || HitPoints <= 0) { return false; }
     const FVector Local = HitPoint ? GetActorTransform().InverseTransformPosition(*HitPoint) : FVector::ZeroVector;
@@ -1205,6 +1349,11 @@ bool ABreachInfected::ReceiveImpact(float Impact, ABreachPlayer* Eliminator, int
         else if (FMath::Abs(Local.Y) > Capsule->GetUnscaledCapsuleRadius() * .65) { Multiplier = BreachCombat::Arm; }
         else if (ResistanceTier >= 2 && Local.X > 0) { Multiplier = BreachCombat::Armor; }
     }
+    if (IsValid(Eliminator) && ImpactDistance>=0.)
+    {
+        if (const auto* Weapon=BreachMatch::WeaponAt(CausalWeapon))
+        { Impact*=Eliminator->SkillDamage(*Weapon,*this,ImpactDistance,bWeakpoint || Multiplier==BreachCombat::Head); }
+    }
     HitPoints -= Impact * Multiplier;
     if (HitPoints > 0) { return true; }
 
@@ -1221,7 +1370,16 @@ bool ABreachInfected::ReceiveImpact(float Impact, ABreachPlayer* Eliminator, int
     }
     if (IsValid(Eliminator))
     {
+        Eliminator->OnSkillKill();
         Eliminator->GrantXP(XPReward);
+        if (auto* Profile=Eliminator->GetPlayerState<ABreachRunPlayerState>())
+        {
+            const auto* Mode=GetWorld()->GetAuthGameMode<ABreachGameMode>();
+            const auto* Weapon=BreachMatch::WeaponAt(CausalWeapon);
+            Profile->RecordCharacterKill(Mode ? Mode->HordeRoundFor(EnemyId) : INDEX_NONE,
+                Weapon && Weapon->AmmoFamily==BreachMatch::EAmmoFamily::Melee,
+                !DetectedPlayers.Contains(TWeakObjectPtr<ABreachPlayer>(Eliminator)));
+        }
         if (auto* State = GetWorld()->GetGameState<ABreachGameState>()) { State->CreditKill(ResistanceTier); }
     }
     if (auto* Session = GetWorld()->GetGameState<ABreachGameState>(); Session && Session->Operation)

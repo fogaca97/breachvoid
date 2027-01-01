@@ -1,4 +1,5 @@
 #include "BreachMenuMode.h"
+#include "../BreachCharacterProfile.h"
 #include "../BreachOperations.h"
 #include "../BreachVisuals.h"
 #include "Engine/StaticMesh.h"
@@ -90,13 +91,23 @@ void ABreachMenuController::FocusMenu()
     bShowMouseCursor = true;
 }
 
+bool ABreachMenuController::CanSelectCharacter(int32 Index) const
+{
+    const auto* Profile=GetGameInstance()->GetSubsystem<UBreachCharacterProfile>();
+    return Profile && Profile->CanSelect(Index);
+}
+
+void ABreachMenuController::BreachPersonagensDev(bool bEnabled)
+{
+    GetGameInstance()->GetSubsystem<UBreachCharacterProfile>()->SetPreviewEnabled(bEnabled);
+}
+
 bool ABreachMenuController::ValidateMatch() const
 {
     const auto& Map = BreachMatch::Maps[MatchSetup.Map];
-    const auto& SelectedCharacter = BreachMatch::Characters[MatchSetup.Character];
     const auto& Weapon = BreachMatch::Weapons[MatchSetup.Weapon];
     const bool bValid = FPackageName::DoesPackageExist(Map.Level) &&
-        LoadClass<ABreachPlayer>(nullptr, SelectedCharacter.ClassPath) && !Weapon.bPreviewOnly &&
+        CanSelectCharacter(MatchSetup.Character) && !Weapon.bPreviewOnly &&
         LoadObject<UStaticMesh>(nullptr, *BreachVisuals::WeaponPath(MatchSetup.Weapon));
     if (!bValid)
     {
@@ -109,7 +120,7 @@ void ABreachMenuController::StartCombat(const FBreachMapDescriptor& Manifest)
 {
     UBreachMapTravel* Travel = GetGameInstance()->GetSubsystem<UBreachMapTravel>();
     BreachMapV2::FRequest Request;
-    if (bCombatRequested || !HasAuthority() || !Travel || Manifest.Profile != MatchSetup.Map ||
+    if (bCombatRequested || !HasAuthority() || !ValidateMatch() || !Travel || Manifest.Profile != MatchSetup.Map ||
         !BreachMap::MatchesHash(Manifest) || !BreachMapV2::ReadSeed(Manifest.MasterSeed, Request.Seed)) { return; }
     Request.Profile = Manifest.Profile;
     Request.Size = Manifest.RequestedSize;

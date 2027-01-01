@@ -1,4 +1,7 @@
 #include "BreachDamageSector.h"
+#include "BreachPackEffects.h"
+#include "CascadeFunctionLibrary.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/MaterialBillboardComponent.h"
@@ -49,7 +52,17 @@ TMap<int32,FSection> Select(const FBreachMapDescriptor& Map,bool bOrbital)
     for (const auto& Door : Map.Connections)
     {
         const int32 Neighbor=Door.A==Anchor ? Door.B : Door.B==Anchor ? Door.A : INDEX_NONE;
-        if (Neighbor<=0 || !Map.Chunks.IsValidIndex(Neighbor) || Map.Chunks[Neighbor].Coverage==1 ||
+        if (Neighbor>0 && Map.Chunks.IsValidIndex(Neighbor) && !Map.Chunks[Neighbor].Corridor.IsEmpty() &&
+            Map.Zones[Map.Chunks[Neighbor].Zone].Type!=EBreachZone::Extraction)
+        {
+            Chosen.Add(Neighbor,{1,Draw.RandRange(0,2),false});
+            break;
+        }
+    }
+    for (const auto& Door : Map.Connections)
+    {
+        const int32 Neighbor=Door.A==Anchor ? Door.B : Door.B==Anchor ? Door.A : INDEX_NONE;
+        if (Neighbor<=0 || Chosen.Contains(Neighbor) || !Map.Chunks.IsValidIndex(Neighbor) || Map.Chunks[Neighbor].Coverage==1 ||
             Map.Chunks[Neighbor].Coverage==2 || Map.Zones[Map.Chunks[Neighbor].Zone].Type==EBreachZone::Extraction ||
             Draw.RandRange(0,2)==0) { continue; }
         Chosen.Add(Neighbor,{1+Draw.RandRange(0,1),Draw.RandRange(0,2),false});
@@ -110,7 +123,7 @@ void CutTriangles(const FBox2D& Cut,const TArray<FVector2D>& Outline,TArray<FVec
 
 void Dress(const TArray<FBreachWallSpan>& Walls,const TArray<FBreachConnection>& Doors,const FBreachChunk& Chunk,int32 Ceiling,
     const FSection& Damage,const FBox2D& Roof,int32 Seed,
-    BreachArchitectureKit::FPlace Place,BreachArchitectureKit::FPlaceOriented Oriented,FVector& EffectOrigin)
+    BreachArchitectureKit::FPlace Place,BreachArchitectureKit::FPlaceOriented Oriented,FVector& EffectOrigin,FVector& LeakOrigin)
 {
     using namespace BreachArchitectureKit;
     FRandomStream Draw(Seed);
@@ -163,6 +176,12 @@ void Dress(const TArray<FBreachWallSpan>& Walls,const TArray<FBreachConnection>&
         {
             EffectOrigin=FVector(Base-X*32+Y*54,Ceiling-Drop);
             Line({-32,16,Ceiling-Drop-21},{-32,54,Ceiling-Drop-21},10.,Iron);
+            if (!Damage.bRoof)
+            {
+                Line({75,0,Ceiling-30.},{75,36,Ceiling-30.},9.,Iron);
+                Line({75,36,Ceiling-30.},{75,36,Ceiling-42.},9.,Iron);
+                LeakOrigin=FVector(Base+X*75+Y*36,Ceiling-46.);
+            }
         }
         for (int32 Cable=0; Cable<3; ++Cable)
         {
@@ -351,11 +370,23 @@ ABreachDamageSector::ABreachDamageSector()
     Audio->bAllowSpatialization=true;
 }
 
-void ABreachDamageSector::Build(int32 Seed,bool bSiren,int32 Severity,bool bHasCable)
+void ABreachDamageSector::Build(int32 Seed,bool bSiren,int32 Severity,bool bHasCable,const FVector& LeakOrigin)
 {
     Damage=Severity;
     FRandomStream Draw(Seed);
     Age=Draw.FRandRange(0,7);
+    using BreachPackEffects::EEffect;
+    const auto AttachEffect=[&](EEffect Effect,FVector Position,float Scale,bool bStart)
+    {
+        auto* Template=BreachPackEffects::Load(Effect);
+        if (!Template) { return static_cast<UParticleSystemComponent*>(nullptr); }
+        return UCascadeFunctionLibrary::SpawnEmitterAttached(Template,GetRootComponent(),NAME_None,Position,
+            FRotator::ZeroRotator,FVector(Scale),EAttachLocation::KeepRelativeOffset,false,EPSCPoolMethod::None,bStart);
+    };
+    if (!LeakOrigin.IsNearlyZero()) { AttachEffect(EEffect::Drip,LeakOrigin-GetActorLocation(),.62f,true); }
+    const bool bPackSteam=bHasCable && Severity>=2 &&
+        AttachEffect(EEffect::Steam,FVector(0,0,-12),.49f,true);
+    if (bHasCable && Severity>=2) { PackSparks=AttachEffect(EEffect::Sparks,FVector(0,0,-5),.57f,false); }
     const auto FX=[&](const TCHAR* Asset,const TCHAR* Material,FVector Position,FVector Scale)
     {
         auto* MeshAsset=LoadObject<UStaticMesh>(nullptr,Asset,nullptr,LOAD_NoWarn);
@@ -374,7 +405,7 @@ void ABreachDamageSector::Build(int32 Seed,bool bSiren,int32 Severity,bool bHasC
         Mesh->RegisterComponent();
         return Mesh;
     };
-    if (auto* Smoke=bHasCable ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Breach/Effects/M_MuzzleSmoke.M_MuzzleSmoke"),nullptr,LOAD_NoWarn) : nullptr)
+    if (auto* Smoke=bHasCable && !bPackSteam ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Breach/Effects/M_MuzzleSmoke.M_MuzzleSmoke"),nullptr,LOAD_NoWarn) : nullptr)
     {
         for (int32 Index=0; Index<7; ++Index)
         {
@@ -389,7 +420,7 @@ void ABreachDamageSector::Build(int32 Seed,bool bSiren,int32 Severity,bool bHasC
             Vapor.Add(Puff);
         }
     }
-    if (bHasCable)
+    if (bHasCable && !PackSparks)
     {
         Spark=FX(TEXT("/Game/Breach/Environment/Architecture/Modular/SM_IndustrialChamfer.SM_IndustrialChamfer"),
             BreachArchitectureKit::Lamp,FVector(16,8,0),FVector(.026,.023,.17));
@@ -433,6 +464,16 @@ void ABreachDamageSector::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     Age+=DeltaSeconds;
     const double T=FMath::Fmod(Age,4.7);
+    if (PackSparks)
+    {
+        const int32 Cycle=FMath::FloorToInt(Age/4.7);
+        if (T<.27 && Cycle!=LastSparkCycle)
+        {
+            PackSparks->ActivateSystem(true);
+            LastSparkCycle=Cycle;
+        }
+        else if (T>=.48 && PackSparks->IsActive()) { PackSparks->DeactivateSystem(); }
+    }
     const double Pulse=FMath::Fmod(Age,2.6);
     const float Flash=Pulse<.24 || (Pulse>.43 && Pulse<.66) ? 1.f : 0.f;
     Beacon->SetIntensity(42.f+Flash*(Damage==3 ? 2500.f : 1550.f));

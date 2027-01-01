@@ -96,6 +96,7 @@ private:
     UFUNCTION() void ShowItems();
     UFUNCTION() void ChooseMap();
     UFUNCTION() void ChooseCharacter();
+    UFUNCTION() void ToggleCharacterPreview();
     UFUNCTION() void ChooseWeapon();
     UFUNCTION() void ShowDifficulty();
     UFUNCTION() void ToggleRulesMode();

@@ -119,6 +119,7 @@ public:
     UPROPERTY(EditAnywhere, Category="Spawn") int32 EnemiesPerExtraPlayer = 5;
     UPROPERTY(EditAnywhere, Category="Spawn") int32 GrowthStepRounds = 4;
     UPROPERTY(EditAnywhere, Category="Spawn") int32 EnemiesPerGrowthStep = 4;
+    UPROPERTY(EditAnywhere, Category="Spawn", meta=(ClampMin="0")) int32 EnemiesPerThreatLevel = 1;
     UPROPERTY(EditAnywhere, Category="Spawn") int32 MaxRoundSize = 120;
     UPROPERTY(EditAnywhere, Category="Spawn") int32 InitialActiveLimit = 8;
     UPROPERTY(EditAnywhere, Category="Spawn") float ActivePerRound = .95f;

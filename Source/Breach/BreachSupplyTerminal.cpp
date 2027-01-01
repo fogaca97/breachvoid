@@ -1,7 +1,7 @@
 #include "BreachSupplyTerminal.h"
 
 #include "BreachArchitectureKit.h"
-#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -67,19 +67,19 @@ void ABreachSupplyTerminal::Build(const FBreachMapMarker& Marker,int32 Id)
         const FQuat Q=Rotation.Quaternion();
         return FTransform(Q,Position-Q.RotateVector(Bounds.Origin*Scale),Scale);
     };
-    TMap<FColor,UHierarchicalInstancedStaticMeshComponent*> Batches;
+    TMap<FColor,UInstancedStaticMeshComponent*> Batches;
     const auto Piece=[&](FVector P,FVector Size,FLinearColor Tint,FRotator Rotation=FRotator::ZeroRotator)
     {
         auto*& Batch=Batches.FindOrAdd(Tint.ToFColor(false));
         if (!Batch)
         {
-            Batch=NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
-            Batch->bAutoRebuildTreeOnInstanceChanges=false;
+            Batch=NewObject<UInstancedStaticMeshComponent>(this);
             Batch->SetupAttachment(GetRootComponent());
             Batch->SetStaticMesh(Shape);
             Batch->SetCollisionProfileName(TEXT("NoCollision"));
             Batch->SetCanEverAffectNavigation(false);
-            Batch->SetCullDistances(2100,3550);
+            Batch->bAllowCullDistanceVolume=false;
+            Batch->bNeverDistanceCull=true;
             Batch->RegisterComponent();
             if (auto* M=Batch->CreateDynamicMaterialInstance(0,Alloy))
             {
@@ -148,8 +148,6 @@ void ABreachSupplyTerminal::Build(const FBreachMapMarker& Marker,int32 Id)
         Piece({39,25,95},{2,13,9},Accent);
         Piece({40.2,25,97},{1,13,1.5},Dark);
     }
-    for (const auto& Entry : Batches) { Entry.Value->BuildTreeIfOutdated(true,true); }
-
     const auto MovingPiece=[&](const TCHAR* Name,FVector P,FVector Size,FRotator Rotation)
     {
         auto* Mesh=NewObject<UStaticMeshComponent>(this,FName(Name));
@@ -159,7 +157,8 @@ void ABreachSupplyTerminal::Build(const FBreachMapMarker& Marker,int32 Id)
         Mesh->SetRelativeTransform(LocalTransform(P,Size,Rotation));
         Mesh->SetCollisionProfileName(TEXT("NoCollision"));
         Mesh->SetCanEverAffectNavigation(false);
-        Mesh->SetCullDistance(3600);
+        Mesh->bAllowCullDistanceVolume=false;
+        Mesh->bNeverDistanceCull=true;
         Mesh->RegisterComponent();
         return Mesh;
     };
@@ -183,7 +182,8 @@ void ABreachSupplyTerminal::Build(const FBreachMapMarker& Marker,int32 Id)
     Display->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Display->SetCanEverAffectNavigation(false);
     Display->SetCastShadow(false);
-    Display->SetCullDistance(1450);
+    Display->bAllowCullDistanceVolume=false;
+    Display->bNeverDistanceCull=true;
     Display->RegisterComponent();
     auto* Label=NewObject<UTextRenderComponent>(this);
     Label->SetupAttachment(GetRootComponent());
@@ -197,7 +197,8 @@ void ABreachSupplyTerminal::Build(const FBreachMapMarker& Marker,int32 Id)
     Label->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Label->SetCanEverAffectNavigation(false);
     Label->SetCastShadow(false);
-    Label->SetCullDistance(1900);
+    Label->bAllowCullDistanceVolume=false;
+    Label->bNeverDistanceCull=true;
     Label->RegisterComponent();
     Refresh();
 }
